@@ -65,14 +65,14 @@ public partial class AppearanceSettingsPage : UserControl
         webView.CoreWebView2.NewWindowRequested += webView_NewWindowRequested;
         webView.CoreWebView2.NavigationStarting += webView_NavigationStarting;
 
-        webView.CoreWebView2.SetVirtualHostNameToFolderMapping("nativechat.overlay",
+        webView.CoreWebView2.SetVirtualHostNameToFolderMapping(OverlayPathHelper.GetNativeChatHostname(),
             OverlayPathHelper.GetNativeChatPath(), CoreWebView2HostResourceAccessKind.DenyCors);
 
         string jsonSettings = JsonSerializer.Serialize(App.Settings.jChatSettings);
         var script = $"window.appSettings = {jsonSettings};";
         await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
 
-        await NavigateToUrl(new Uri("https://nativechat.overlay/index.html").AbsoluteUri);
+        await NavigateToUrl(new Uri(OverlayPathHelper.GetNativeChatOrigin() + "/index.html").AbsoluteUri);
     }
 
     private async Task NavigateToUrl(string url)
@@ -169,6 +169,9 @@ public partial class AppearanceSettingsPage : UserControl
 
     private void webView_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (!OverlayPathHelper.IsNativeChatUri(e.Source))
+            return;
+
         if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.NativeChat)
         {
             string json = e.WebMessageAsJson;
@@ -224,36 +227,19 @@ public partial class AppearanceSettingsPage : UserControl
 
     private void webView_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        // Allow the initial load of custom local scheme
-        if (e.Uri.StartsWith("https://nativechat.overlay/", StringComparison.OrdinalIgnoreCase))
+        // Allow the NativeChat settings page itself
+        if (OverlayPathHelper.IsNativeChatUri(e.Uri))
             return;
 
         // Cancel the internal navigation for external links
         e.Cancel = true;
-        OpenInDefaultBrowser(e.Uri);
+        ShellHelper.OpenWebLinkFromPage(e.Uri);
     }
 
     private void webView_NewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
     {
         // Prevent WebView2 from trying to create a new window/popup
         e.Handled = true;
-        OpenInDefaultBrowser(e.Uri);
-    }
-
-    private void OpenInDefaultBrowser(string url)
-    {
-        try
-        {
-            Process.Start(new ProcessStartInfo
-            {
-                FileName = url,
-                UseShellExecute = true
-            });
-        }
-        catch// (Exception ex)
-        {
-            // Handle edge cases where the system might not have a default browser configured
-            //MessageBox.Show($"Could not open the link.\nError: {ex.Message}", "Navigation Error", MessageBoxButton.OK, MessageBoxImage.Warning);
-        }
+        ShellHelper.OpenWebLinkFromPage(e.Uri);
     }
 }

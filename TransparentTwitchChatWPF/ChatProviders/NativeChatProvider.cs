@@ -21,6 +21,11 @@ public class NativeChatProvider : IChatProvider
 
     public Task ConfigureAsync(CoreWebView2 coreWebView2)
     {
+        // PostWebMessageAsJson delivers to whatever document is loaded,
+        // so never send config or credentials unless it's NativeChat itself.
+        if (!OverlayPathHelper.IsNativeChatUri(coreWebView2.Source))
+            return Task.CompletedTask;
+
         SyncChannelSettings();
 
         PostWebMessage(coreWebView2, "config", App.Settings.jChatSettings);
@@ -53,7 +58,19 @@ public class NativeChatProvider : IChatProvider
         App.Settings.SyncJChatSettings();
     }
 
-    private void PostWebMessage(CoreWebView2 coreWebView2, string type, object payload)
+    /// <summary>
+    /// Shows a host-originated line (redemption, warning) in NativeChat.
+    /// The client renders it as text. Older clients ignore unknown message types.
+    /// </summary>
+    public static void PostHostMessage(CoreWebView2 coreWebView2, string text, string nick = "", string color = "")
+    {
+        if (coreWebView2 == null || !OverlayPathHelper.IsNativeChatUri(coreWebView2.Source))
+            return;
+
+        PostWebMessage(coreWebView2, "hostMessage", new { Text = text, Nick = nick, Color = color });
+    }
+
+    private static void PostWebMessage(CoreWebView2 coreWebView2, string type, object payload)
     {
         var options = new JsonSerializerOptions
         {

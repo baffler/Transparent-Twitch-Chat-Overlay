@@ -62,9 +62,30 @@ namespace TransparentTwitchChatWPF.Helpers
             return Path.Combine(NativeChatBasePath, "v2", "index.html");
         }
 
+        /// <summary>
+        /// Virtual host name that WebView2 maps to the NativeChat folder.
+        /// Uses the reserved .example TLD so it can never collide with a real site.
+        /// This host is the only origin trusted with the host bridge and credentials.
+        /// </summary>
         public static string GetNativeChatHostname()
         {
-            return "nativechat.overlay";
+            return "nativechat.ttco.example";
+        }
+
+        public static string GetNativeChatOrigin()
+        {
+            return "https://" + GetNativeChatHostname();
+        }
+
+        /// <summary>
+        /// True only for https URLs on the exact NativeChat virtual host (default port).
+        /// </summary>
+        public static bool IsNativeChatUri(string uri)
+        {
+            return Uri.TryCreate(uri, UriKind.Absolute, out Uri parsed)
+                && parsed.Scheme == Uri.UriSchemeHttps
+                && parsed.IsDefaultPort
+                && string.Equals(parsed.Host, GetNativeChatHostname(), StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

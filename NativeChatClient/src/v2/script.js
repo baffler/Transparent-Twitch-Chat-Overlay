@@ -59,7 +59,14 @@ nativeChatHost.addEventListener('message', event => {
           hasReceivedCredentials = true;
           console.log("Credentials received.");
           break;
-          
+
+      case 'hostMessage':
+          // Redemptions and notices from the TTCO host. Rendered as text only.
+          if (message.payload && typeof message.payload.text === 'string') {
+              Chat.writeHostMessage(message.payload.nick, message.payload.text, message.payload.color);
+          }
+          return;
+
       default:
           console.warn("Received unknown message type:", message.type);
           return;
@@ -1175,13 +1182,13 @@ Chat = {
       const shouldHighlight = Chat.info.highlightUsers && (isExplicitlyAllowed || allowOtherBasedOnTags);
 
       // Sound Notification Logic
-      if (Chat.info.playSound && window.chrome && window.chrome.webview && window.chrome.webview.hostObjects) {
+      if (Chat.info.playSound && nativeChatHost) {
           let shouldPlaySound = (!Chat.info.highlightUsers && !Chat.info.allowedUsersOnly) ||
                                 (Chat.info.highlightUsers && shouldHighlight) ||
                                 (Chat.info.allowedUsersOnly && (isExplicitlyAllowed || allowOtherBasedOnTags));
-          
-          if (shouldPlaySound && typeof window.chrome.webview.hostObjects.jsCallbackFunctions?.playSound === 'function') {
-              window.chrome.webview.hostObjects.jsCallbackFunctions.playSound().catch(e => console.error("Sound error:", e));
+
+          if (shouldPlaySound) {
+              nativeChatHost.postMessage({ type: "playSound" });
           }
       }
 	  
@@ -1971,6 +1978,55 @@ Chat = {
     setTimeout(function() {
         $('.chat_line').remove();
     }, 200);
+  },
+
+  // Writes a line that comes from the TTCO host (channel point redemptions, connection notices).
+  // Everything is inserted with .text(), never as HTML.
+  writeHostMessage: function (nick, message, color) {
+    var $chatLine = $("<div></div>");
+    $chatLine.addClass("chat_line");
+    $chatLine.addClass("host_message");
+    if (Chat.info.animate) {
+      $chatLine.addClass("animate");
+    }
+    $chatLine.attr("data-time", Date.now());
+    $chatLine.attr("data-id", "ttco-host-" + Date.now() + "-" + Math.floor(Math.random() * 100000));
+
+    var safeColor = (typeof color === "string" && /^#[0-9a-fA-F]{3,8}$/.test(color)) ? color : null;
+
+    var $userInfo = $("<span></span>");
+    $userInfo.addClass("user_info");
+    if (nick) {
+      $chatLine.attr("data-nick", Chat.sanitizeUsername(nick));
+      var $username = $("<span></span>");
+      $username.addClass("nick");
+      $username.text(nick);
+      if (safeColor) {
+        $username.css("color", safeColor);
+      }
+      $userInfo.append($username);
+
+      if (!Chat.info.hideColon || Chat.info.center) {
+        var $colon = $("<span></span>");
+        $colon.addClass("colon");
+        $colon.text(" :");
+        if (safeColor) {
+          $colon.css("color", safeColor);
+        }
+        $userInfo.append($colon);
+      }
+    }
+    $chatLine.append($userInfo);
+
+    var $message = $("<span></span>");
+    $message.addClass("message");
+    var $text = $("<span></span>");
+    $text.addClass("text-content");
+    $text.text(message);
+    $message.append($text);
+    $chatLine.append($message);
+
+    Chat.info.lines.push($chatLine.wrap("<div>").parent().html());
   },
 
   clearMessage: function (id) {

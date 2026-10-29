@@ -11,8 +11,11 @@ using System.Windows;
 
 namespace TransparentTwitchChatWPF.Utils;
 
-[ClassInterface(ClassInterfaceType.AutoDual)]
-[ComVisible(true)]
+/// <summary>
+/// Host-side sound playback for chat notifications.
+/// Deliberately not exposed to web content (no AddHostObjectToScript):
+/// NativeChat requests playback with a "playSound" web message, and only the host sets MediaFile.
+/// </summary>
 public class JsCallbackFunctions : IDisposable
 {
     private string _mediaFile;
@@ -205,14 +208,5 @@ public class JsCallbackFunctions : IDisposable
     {
         Debug.WriteLine($"[JS] {msg}");
         Console.WriteLine($"[JS] {msg}");
-    }
-
-    public void showMessageBox(string msg)
-    {
-        try
-        {
-            MessageBox.Show(msg);
-        }
-        catch { }
     }
 }

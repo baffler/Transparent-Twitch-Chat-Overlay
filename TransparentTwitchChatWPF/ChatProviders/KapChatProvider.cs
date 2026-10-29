@@ -144,15 +144,16 @@ public class KapChatProvider : IChatProvider
     // Simplified logger for maximum reliability
     function logToWebViewConsole(level, message) {
         const logMessage = `[${SCRIPT_ID} - ${level.toUpperCase()}]: ${message}`;
-        console.log(logMessage); // Always log to the dev console as a fallback
-        try {
-            if (window.chrome && window.chrome.webview && window.chrome.webview.hostObjects &&
-                window.chrome.webview.hostObjects.jsCallbackFunctions &&
-                typeof window.chrome.webview.hostObjects.jsCallbackFunctions.logMessage === 'function') {
-                window.chrome.webview.hostObjects.jsCallbackFunctions.logMessage(logMessage);
-            }
-        } catch (e) { /* silent fail */ }
+        console.log(logMessage);
     }
+
+    // The host no longer exposes objects to remote pages; sounds are requested with a web message.
+    const hostSound = (window.chrome && window.chrome.webview) ? {
+        playSound: () => {
+            window.chrome.webview.postMessage({ type: 'playSound' });
+            return Promise.resolve();
+        }
+    } : null;
 
     logToWebViewConsole('info', 'KapChat wrapper injection script started.');
 
@@ -187,7 +188,7 @@ public class KapChatProvider : IChatProvider
             filterAllowAllMods: {{settings.FilterAllowAllMods.ToString().ToLower()}},
             vips: JSON.parse('{{vipListJson}}'),
             blockList: JSON.parse('{{blockListJson}}'),
-            jsCallback: (window.chrome && window.chrome.webview && window.chrome.webview.hostObjects) ? window.chrome.webview.hostObjects.jsCallbackFunctions : null
+            jsCallback: hostSound
         };
 
         const originalChatInsert = Chat.insert;

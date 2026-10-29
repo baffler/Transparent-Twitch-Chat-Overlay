@@ -16,7 +16,8 @@ public static class ShellHelper
     public static void OpenUrl(string url)
     {
         // First, validate the input to prevent basic errors.
-        if (string.IsNullOrWhiteSpace(url) || !Uri.IsWellFormedUriString(url, UriKind.Absolute))
+        // Only web links are handed to the shell; other schemes can launch arbitrary handlers.
+        if (!IsWebUrl(url))
         {
             MessageBox.Show($"The provided URL is not valid: {url}",
                             "Invalid URL", MessageBoxButton.OK, MessageBoxImage.Error);
@@ -44,6 +45,37 @@ public static class ShellHelper
 
             // Log the full error for debugging purposes.
             Debug.WriteLine($"Failed to open URL '{url}': {ex}");
+        }
+    }
+
+    /// <summary>
+    /// True for absolute http/https URLs.
+    /// </summary>
+    public static bool IsWebUrl(string url)
+    {
+        return Uri.TryCreate(url, UriKind.Absolute, out Uri parsed)
+            && (parsed.Scheme == Uri.UriSchemeHttps || parsed.Scheme == Uri.UriSchemeHttp);
+    }
+
+    /// <summary>
+    /// Opens a link that came from web content in the default browser.
+    /// Silently ignores anything that isn't http/https, since page content controls the value.
+    /// </summary>
+    public static void OpenWebLinkFromPage(string url)
+    {
+        if (!IsWebUrl(url))
+        {
+            Debug.WriteLine("Blocked non-web link from page content.");
+            return;
+        }
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to open link from page: {ex.Message}");
         }
     }
 

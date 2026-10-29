@@ -463,13 +463,16 @@ public partial class MainWindow : Window, BrowserWindow
         webView.NavigationCompleted += webView_NavigationCompleted;
         webView.WebMessageReceived += webView_WebMessageReceived;
         webView.CoreWebView2.ProcessFailed += webView_CoreWebView2ProcessFailed;
+        webView.CoreWebView2.NavigationStarting += webView_NavigationStarting;
+        webView.CoreWebView2.NewWindowRequested += webView_NewWindowRequested;
 
         ApplyVirtualHostMappings(webView.CoreWebView2);
         webView.CoreWebView2.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto;
 
         // Finalize setup.
+        // Not exposed to script: the main view can load any page the user configures,
+        // so NativeChat asks for sounds with a "playSound" web message instead.
         this.jsCallbackFunctions = new JsCallbackFunctions();
-        webView.CoreWebView2.AddHostObjectToScript("jsCallbackFunctions", this.jsCallbackFunctions);
 
         // Set Opacity, Zoom, sound, and load any custom windows.
         InitializeWindowProperties();
@@ -900,7 +903,35 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void webView_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        Console.WriteLine("webView_NavigationStarting");
+        // In NativeChat mode the main view should only ever show NativeChat (or the local repair page).
+        // Anything else would receive the config/credentials meant for NativeChat, so send it to the browser.
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat)
+            return;
+
+        if (OverlayPathHelper.IsNativeChatUri(e.Uri) ||
+            IsLocalHostPage(e.Uri) ||
+            string.Equals(e.Uri, new Uri(LocalHtmlHelper.GetIndexHtmlPath()).AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        e.Cancel = true;
+        ShellHelper.OpenWebLinkFromPage(e.Uri);
+    }
+
+    // Pages the app generates itself with NavigateToString (e.g. the repair prompt).
+    private static bool IsLocalHostPage(string uri)
+    {
+        return uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase) ||
+               uri.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void webView_NewWindowRequested(object sender, CoreWebView2NewWindowRequestedEventArgs e)
+    {
+        // Keep NativeChat popups out of the app; other chat types keep WebView2's default popup behavior.
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat)
+            return;
+
+        e.Handled = true;
+        ShellHelper.OpenWebLinkFromPage(e.Uri);
     }
 
     private async void webView_NavigationCompleted(object sender, CoreWebView2NavigationCompletedEventArgs e)
@@ -991,11 +1022,40 @@ public partial class MainWindow : Window, BrowserWindow
                 Debug.WriteLine(ex.Message);
             }
         }
+        else if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.KapChat)
+        {
+            // The injected KapChat wrapper can only ask for the notification sound.
+            if (Uri.TryCreate(e.Source, UriKind.Absolute, out Uri source) &&
+                source.Scheme == Uri.UriSchemeHttps &&
+                string.Equals(source.Host, "nightdev.com", StringComparison.OrdinalIgnoreCase))
+            {
+                try
+                {
+                    using var document = JsonDocument.Parse(e.WebMessageAsJson);
+                    if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                        document.RootElement.TryGetProperty("type", out JsonElement typeElement) &&
+                        typeElement.GetString() == "playSound")
+                    {
+                        this.jsCallbackFunctions?.playSound();
+                    }
+                }
+                catch (JsonException) { }
+            }
+        }
         else if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.NativeChat)
         {
             string json = e.WebMessageAsJson;
             if (string.IsNullOrWhiteSpace(json))
                 return;
+
+            bool fromNativeChat = OverlayPathHelper.IsNativeChatUri(e.Source);
+            bool fromRepairPage = _isShowingRepairPrompt && IsLocalHostPage(e.Source);
+
+            if (!fromNativeChat && !fromRepairPage)
+            {
+                _logger.LogWarning("Ignored a web message from an untrusted page.");
+                return;
+            }
 
             try
             {
@@ -1005,7 +1065,7 @@ public partial class MainWindow : Window, BrowserWindow
                 if (root.ValueKind == JsonValueKind.String)
                 {
                     string message = root.GetString() ?? string.Empty;
-                    if (message == "RepairRequested")
+                    if (message == "RepairRequested" && fromRepairPage)
                     {
                         RestoreNativeChatFiles();
 
@@ -1017,10 +1077,20 @@ public partial class MainWindow : Window, BrowserWindow
                     return;
                 }
 
+                // Everything below is only accepted from NativeChat itself.
+                if (!fromNativeChat)
+                    return;
+
                 if (root.ValueKind == JsonValueKind.Object &&
                     root.TryGetProperty("type", out JsonElement typeElement))
                 {
                     string type = typeElement.GetString() ?? string.Empty;
+                    if (type == "playSound")
+                    {
+                        this.jsCallbackFunctions?.playSound();
+                        return;
+                    }
+
                     if (type == "NativeChatReady")
                     {
                         int protocolVersion = root.TryGetProperty("protocolVersion", out JsonElement protocolElement)
@@ -1421,10 +1491,16 @@ public partial class MainWindow : Window, BrowserWindow
         bool success = false;
         try
         {
+            var chatType = (ChatTypes)App.Settings.GeneralSettings.ChatType;
+
             // Use the factory to create the correct provider
-            var chatProvider = ChatProviderFactory.Create(
-                (ChatTypes)App.Settings.GeneralSettings.ChatType
-            );
+            var chatProvider = ChatProviderFactory.Create(chatType);
+
+            // Used to write redemptions and notices into chats that support it.
+            // NativeChat gets them as a "hostMessage" web message instead (see TryShowNativeChatHostMessage).
+            _currentChat = chatType == ChatTypes.KapChat
+                ? new Chats.KapChat()
+                : new CustomURLChat(chatType);
 
             // Get the navigation URI from the provider
             Uri navigationUri = chatProvider.GetNavigationUri();
@@ -1565,6 +1641,9 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void PushNewChatMessageDispatcherInvoke(string message = "", string nick = "", string color = "")
     {
+        if (TryShowNativeChatHostMessage(message, nick, color))
+            return;
+
         string js = this._currentChat.PushNewChatMessage(message, nick, color);
         if (!string.IsNullOrEmpty(js))
         {
@@ -1670,6 +1749,9 @@ public partial class MainWindow : Window, BrowserWindow
         if (_currentChat == null) return;
         if (this.webView == null) return;
 
+        if (TryShowNativeChatHostMessage(message))
+            return;
+
         string js = _currentChat.PushNewMessage(message);
 
         if (!string.IsNullOrEmpty(js))
@@ -1679,6 +1761,24 @@ public partial class MainWindow : Window, BrowserWindow
                 this.webView.ExecuteScriptAsync(js);
             });
         }
+    }
+
+    /// <summary>
+    /// In NativeChat mode, shows a redemption or notice through the host protocol.
+    /// Returns false for other chat types so the caller can use the script-based path.
+    /// Safe to call from any thread.
+    /// </summary>
+    private bool TryShowNativeChatHostMessage(string message, string nick = "", string color = "")
+    {
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat)
+            return false;
+
+        this.Dispatcher.Invoke(() =>
+        {
+            if (this.webView?.CoreWebView2 != null)
+                NativeChatProvider.PostHostMessage(this.webView.CoreWebView2, message, nick, color);
+        });
+        return true;
     }
 
     public void SetTopMost(bool topMost)
