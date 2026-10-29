@@ -22,6 +22,17 @@ public class AppSettings
 
     private bool _isInitialized = false;
 
+    // Whether settings existed on disk before this run (AppSettings.json or the legacy format).
+    // Used to tell a fresh install apart from settings written by an older version.
+    private readonly bool _hadExistingSettings;
+
+    /// <summary>
+    /// Settings schema version. Bump this and add a step to MigrateSettingsSchema when
+    /// the meaning of a persisted value changes.
+    /// 1 = ChatTypes renumbered for NativeChat (NativeChat = 0, TwitchPopout = 1, KapChat = 2, CustomURL = 3).
+    /// </summary>
+    public const int CurrentSettingsVersion = 1;
+
     public void Init()
     {
         if (_isInitialized) return;
@@ -37,6 +48,51 @@ public class AppSettings
         };
 
         this.Tracker.Track(this);
+
+        MigrateSettingsSchema();
+    }
+
+    /// <summary>
+    /// Upgrades persisted values whose meaning changed between versions.
+    /// Runs after Jot has applied the stored values.
+    /// </summary>
+    private void MigrateSettingsSchema()
+    {
+        var general = this.GeneralSettings;
+        if (general.SettingsVersion >= CurrentSettingsVersion)
+            return;
+
+        // A fresh install has nothing to migrate.
+        // Builds from master before SettingsVersion existed already used the new ChatTypes
+        // numbering; they can be recognized because they recorded an installed NativeChat version.
+        bool usesLegacyChatTypes = _hadExistingSettings && string.IsNullOrEmpty(general.NativeChatVersion);
+
+        if (usesLegacyChatTypes)
+        {
+            int oldChatType = general.ChatType;
+            general.ChatType = MapLegacyChatType(oldChatType);
+            Debug.WriteLine($"Migrated ChatType {oldChatType} -> {general.ChatType}");
+        }
+
+        general.SettingsVersion = CurrentSettingsVersion;
+        this.Persist();
+    }
+
+    /// <summary>
+    /// Maps ChatType values saved by v1.1.7 and earlier
+    /// (KapChat = 0, TwitchPopout = 1, CustomURL = 2, jCyan = 3) to the current ChatTypes.
+    /// KapChat and jCyan users move to NativeChat, which replaces both.
+    /// </summary>
+    public static int MapLegacyChatType(int legacyChatType)
+    {
+        return legacyChatType switch
+        {
+            0 => (int)ChatTypes.NativeChat,   // KapChat (deprecated)
+            1 => (int)ChatTypes.TwitchPopout,
+            2 => (int)ChatTypes.CustomURL,
+            3 => (int)ChatTypes.NativeChat,   // jCyan (hosted Cyan Chat), NativeChat's predecessor
+            _ => (int)ChatTypes.NativeChat
+        };
     }
 
     public AppSettings()
@@ -68,6 +124,11 @@ public class AppSettings
 
             this.jChatSettings = new jChatConfig();
         }
+
+        // Checked here because UserDataFolder differs for portable installs.
+        _hadExistingSettings =
+            File.Exists(Path.Combine(UserDataFolder, "AppSettings.json")) ||
+            File.Exists(Path.Combine(UserDataFolder, "GeneralSettings_MainWindow.json"));
     }
 
     public void Persist()
@@ -250,6 +311,7 @@ public class GeneralSettings
     public Hotkey BringToTopHotkey { get; set; } = new Hotkey(Key.F8, ModifierKeys.Control | ModifierKeys.Alt);
     public bool AllowMultipleInstances { get; set; } = false;
     public string NativeChatVersion { get; set; } = string.Empty;
+    public int SettingsVersion { get; set; } = 0; // 0 = written before versioning; see AppSettings.CurrentSettingsVersion
 }
 
 public class jChatConfig
