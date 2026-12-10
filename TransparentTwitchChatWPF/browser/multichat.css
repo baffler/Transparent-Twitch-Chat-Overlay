@@ -1,0 +1,24 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: transparent; }
+body {
+    display: flex;
+    flex-direction: column;
+    gap: .4rem;
+    color: #f7f4ff;
+    font: 600 14px/1.35 "Segoe UI", sans-serif;
+    overflow: hidden;
+    padding: .4rem;
+    text-shadow: 0 1px 3px #000;
+}
+#status { display: flex; flex: 0 0 auto; flex-wrap: wrap; gap: .3rem; align-self: flex-start; font-size: .8em; }
+#status span, .line { background: rgba(15, 12, 25, .84); border-radius: .35rem; padding: .33rem .5rem; }
+#status span[data-state="connected"] { color: #aaffb0; }
+#status span[data-state="connecting"], #status span[data-state="reconnecting"] { color: #ffdf91; }
+#status span[data-state="error"] { color: #ffacab; }
+#messages { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
+.line { margin: .2rem 0; width: fit-content; max-width: 100%; overflow-wrap: anywhere; transition: opacity 550ms ease; }
+.line.fading { opacity: 0; }
+.platform { margin-right: .45em; font-size: .78em; font-weight: 800; white-space: nowrap; }
+.twitch { color: #cfadff; }
+.kick { color: #9afd79; }
+.name { font-weight: 750; }

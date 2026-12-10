@@ -213,6 +213,10 @@ public class GeneralSettings
     public string TwitchPopoutCSS { get; set; } = string.Empty;
     public bool UseDefaultTwitchPopoutCSS { get; set; } = true;
     public int ChatType { get; set; } = 0;
+    public bool MultichatTwitchEnabled { get; set; } = true;
+    public bool MultichatKickEnabled { get; set; } = true;
+    public string MultichatTwitchUsername { get; set; } = string.Empty;
+    public string MultichatKickUsername { get; set; } = string.Empty;
     public string CustomURL { get; set; } = string.Empty;
     public double ZoomLevel { get; set; } = 1;
     public byte OpacityLevel { get; set; } = 0;
