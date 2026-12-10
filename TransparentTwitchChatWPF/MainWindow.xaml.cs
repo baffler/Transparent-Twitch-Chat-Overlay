@@ -167,6 +167,7 @@ public partial class MainWindow : Window, BrowserWindow
     JsCallbackFunctions jsCallbackFunctions;
     List<BrowserWindow> windows = new List<BrowserWindow>();
     private Chat _currentChat;
+    private KickChatReader _kickChat;
     private Button _closeButton;
 
     private bool _isShowingRepairPrompt = false;
@@ -485,6 +486,8 @@ public partial class MainWindow : Window, BrowserWindow
                 OverlayPathHelper.GetNativeChatHostname(),
                 OverlayPathHelper.GetNativeChatPath(),
                 CoreWebView2HostResourceAccessKind.DenyCors);
+            core.SetVirtualHostNameToFolderMapping(MultichatProvider.Hostname,
+                Path.Combine(AppContext.BaseDirectory, "browser"), CoreWebView2HostResourceAccessKind.DenyCors);
         }
         catch (Exception ex)
         {
@@ -501,6 +504,8 @@ public partial class MainWindow : Window, BrowserWindow
         await Dispatcher.InvokeAsync(async () =>
         {
             MessageBox.Show($"The web component crashed and will now be reloaded.\n'{e.ProcessFailedKind}' Reason: '{e.Reason}'", "WebView2 Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+            StopKickChat();
 
             // --- Clean up the FAILED instance ---
             // Remove the control from the visual tree.
@@ -949,6 +954,13 @@ public partial class MainWindow : Window, BrowserWindow
 
         // Set UI-specific properties
         this.webView.Dispatcher.Invoke(() => SetZoomFactor(App.Settings.GeneralSettings.ZoomLevel));
+        if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.Multichat &&
+            webView.Source?.AbsoluteUri == MultichatProvider.OverlayUrl)
+        {
+            await StartMultichatAsync();
+            return;
+        }
+
         // Configuration for the current chat type
         await _webViewConfigurator.ConfigureAsync(webView.CoreWebView2);
     }
@@ -979,6 +991,24 @@ public partial class MainWindow : Window, BrowserWindow
 
     private async void webView_WebMessageReceived(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.Multichat &&
+            e.Source == MultichatProvider.OverlayUrl && webView.Source?.AbsoluteUri == MultichatProvider.OverlayUrl)
+        {
+            var message = e.TryGetWebMessageAsString();
+            if (message == "multichat:message")
+            {
+                if (!string.IsNullOrEmpty(jsCallbackFunctions.MediaFile))
+                    jsCallbackFunctions.playSound();
+            }
+            else
+            {
+                var status = message?.Split(':', 3);
+                if (status?.Length == 3 && status[0] == "multichat")
+                    App.MultichatStatus.Set(status[1], status[2]);
+            }
+            return;
+        }
+
         if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.TwitchPopout)
         {
             try
@@ -1415,8 +1445,63 @@ public partial class MainWindow : Window, BrowserWindow
         }
     }
 
+    private async Task StartMultichatAsync()
+    {
+        StopKickChat();
+        var settings = App.Settings.GeneralSettings;
+        string file = Path.Combine(GetSoundClipsFolder(), settings.ChatNotificationSound ?? "None");
+        jsCallbackFunctions.OnAudioDeviceChanged();
+        jsCallbackFunctions.MediaFile = File.Exists(file) ? file : string.Empty;
+        _twitchService.DisableEventSub();
+
+        try
+        {
+            await new MultichatProvider().ConfigureAsync(webView.CoreWebView2);
+            string kick = settings.MultichatKickUsername;
+            if (!settings.MultichatKickEnabled || string.IsNullOrWhiteSpace(kick) ||
+                !System.Text.RegularExpressions.Regex.IsMatch(kick, @"\A[a-z0-9_-]{1,64}\z") ||
+                App.Settings.GeneralSettings.ChatType != (int)ChatTypes.Multichat ||
+                webView.Source?.AbsoluteUri != MultichatProvider.OverlayUrl)
+                return;
+
+            _kickChat = new KickChatReader(kick,
+                (state, detail) => _ = RunMultichatScriptAsync("kickStatus", state, detail),
+                (username, message, history) => _ = RunMultichatScriptAsync("kickMessage", username, message, history));
+            await _kickChat.StartAsync(webView.CoreWebView2.Environment, new WindowInteropHelper(this).Handle);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Unable to start Multichat");
+            await RunMultichatScriptAsync("kickStatus", "error", "could not open the chat.");
+        }
+    }
+
+    private async Task RunMultichatScriptAsync(string method, params object[] args)
+    {
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.Multichat ||
+            webView?.Source?.AbsoluteUri != MultichatProvider.OverlayUrl)
+            return;
+        try
+        {
+            await webView.CoreWebView2.ExecuteScriptAsync($"window.multichat?.{method}(...{JsonSerializer.Serialize(args)})");
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or COMException)
+        {
+            _logger.LogDebug(ex, "Multichat browser is no longer available");
+        }
+    }
+
+    private void StopKickChat()
+    {
+        _kickChat?.Dispose();
+        _kickChat = null;
+    }
+
     private void SetupChatProvider()
     {
+        StopKickChat();
+        App.MultichatStatus.Set("Twitch", "disabled");
+        App.MultichatStatus.Set("Kick", "disabled");
         string localIndex = LocalHtmlHelper.GetIndexHtmlPath();
         bool success = false;
         try
@@ -1657,6 +1742,7 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void Window_Closed(object sender, EventArgs e)
     {
+        StopKickChat();
         Growl.GrowlMessageRequested -= HandleGrowlMessage;
 
         if (!App.IsShuttingDown)

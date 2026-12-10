@@ -75,7 +75,7 @@
 		<Content Include="assets\*.wav">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
-		<Content Include="browser\*.html">
+		<Content Include="browser\*.html;browser\multichat.css;browser\multichat.js;browser\kick-reader.js">
 			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
 		</Content>
 		<Resource Include="assets\images\copy.png">

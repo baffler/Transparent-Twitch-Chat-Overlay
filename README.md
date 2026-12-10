@@ -21,6 +21,12 @@
 
 ![Screenshot](https://i.imgur.com/B3SDcrk.png)
 
+## Twitch and Kick multichat
+
+In **Settings → Chat**, select **Multichat (Twitch and Kick)**. Enable either platform, enter its public channel name, then click **Save**. The overlay labels each message with its platform and shows a brief connection confirmation. The Chat tab shows the current connection state for each platform.
+
+Use **Message sound** and **Fade out old chat lines** to control notification sounds and how long messages stay visible. To add a custom WAV or MP3, put it in the folder selected under **General → Sound Clips Folder**. For example, [Pop by DRAGON-STUDIO on Pixabay](https://pixabay.com/sound-effects/film-special-effects-pop-402322/) can be downloaded separately.
+
 ## Adding widgets (subs/follows/viewer count/etc...)
 Some commonly requested features can usually be added with widgets. Please check out the wiki for an explanation on how to do this: https://github.com/baffler/Transparent-Twitch-Chat-Overlay/wiki
 

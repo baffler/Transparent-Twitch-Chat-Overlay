@@ -20,6 +20,7 @@ namespace TransparentTwitchChatWPF
     public partial class App : Application
     {
         public static AppSettings Settings = new AppSettings();
+        internal static Chats.MultichatStatus MultichatStatus { get; } = new();
         public static bool IsShuttingDown { get; set; } = false;
 
         // The Host object that manages the application's services and lifetime
