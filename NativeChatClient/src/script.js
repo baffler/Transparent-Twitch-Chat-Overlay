@@ -23,7 +23,6 @@ function populateFormFromSettings(settings) {
 
     // --- Populate Text Inputs ---
     $channel.val(settings.channel);
-    $ytChannel.val(settings.yt);
     $regex.val(settings.regex);
     $blockedUsers.val(settings.blockedUsers);
     $messageImage.val(settings.messageImage);
@@ -34,7 +33,6 @@ function populateFormFromSettings(settings) {
     $emoteScale.val(settings.emoteScale);
     $scale.val(settings.scale);
     $height.val(settings.height);
-    $voice.val(settings.voice);
     $stroke.val(settings.stroke);
     $weight.val(settings.weight);
     $shadow.val(settings.shadow);
@@ -392,25 +390,6 @@ function capsUpdate(event) {
     }
 }
 
-var disabledCommands = [];
-function commandsUpdate(event) {
-    disabledCommands = [];
-    const commandCheckboxes = {
-        'tts': $disableTTS,
-        'rickroll': $disableRickroll,
-        'ytplay': $disableYTPlay,
-        'ytstop': $disableYTStop,
-        'img': $disableIMG
-    };
-    
-    // Iterate through all command checkboxes
-    Object.entries(commandCheckboxes).forEach(([command, $checkbox]) => {
-        if ($checkbox.is(":checked")) {
-            disabledCommands.push(command);
-        }
-    });
-}
-
 function applyPreviewSMSTheme() {
     // Apply colors to the preview elements
     $("#example .chat_line").each(function() {
@@ -602,7 +581,6 @@ function bigEmoteUpdate(event) {
 
 function resetForm(event) {
     $channel.val("");
-    $ytChannel.val("");
     $regex.val("");
     $blockedUsers.val("");
     $size.val("3");
@@ -610,7 +588,6 @@ function resetForm(event) {
     $scale.val("1");
     $font.val("0");
     $height.val("4");
-    $voice.val("Brian");
     $stroke.val("0");
     $weight.val("4");
     $shadow.val("0");
@@ -637,11 +614,6 @@ function resetForm(event) {
     $custom_font.prop("disabled", true);
     $sms.prop("checked", false);
     $messageImage.val("");
-    $disableTTS.prop("checked", false);
-    $disableRickroll.prop("checked", false);
-    $disableYTPlay.prop("checked", false);
-    $disableYTStop.prop("checked", false);
-    $disableIMG.prop("checked", false);
     $bigEmotes.prop("checked", false);
 
     sizeUpdate();
@@ -656,7 +628,6 @@ function resetForm(event) {
     capsUpdate();
     centerUpdate();
     smsUpdate();
-    commandsUpdate();
     pronounsUpdate();
     removePronounsFromPreview();
 
@@ -860,7 +831,6 @@ function generateURL(event) {
         scale: $scale.val() != "1" ? $scale.val() : false,
         font: selectedFont,
         height: $height.val(),
-        voice: $voice.val(),
         stroke: $stroke.val() != "0" ? $stroke.val() : false,
         weight: $weight.val() != "4" ? $weight.val() : false,
         shadow: $shadow.val() != "0" ? $shadow.val() : false,
@@ -879,11 +849,9 @@ function generateURL(event) {
         disable_sync: $sync.is(":checked"),
         disable_pruning: $pruning.is(":checked"),
         block: $blockedUsers.val().replace(/\s+/g, ""),
-        yt: $ytChannel.val().replace('@', ''),
         sms: $sms.is(":checked"),
         message_image: $sms.is(":checked") ? $messageImage.val() : false,
         big_emotes: $bigEmotes.is(":checked"),
-        off_commands: disabledCommands.join(","),
         pronoun_color_mode: $pronounColorMode.val() !== "default" ? $pronounColorMode.val() : false,
         pronoun_single_color1: $pronounColorMode.val() === "single" ? $pronounColor1.val() : false,
         pronoun_single_color2: $pronounColorMode.val() === "single" ? $pronounColor2.val() : false,
@@ -908,7 +876,6 @@ function getSettingsData() {
     const settings = {
         // Channel Settings
         channel: $channel.val(),
-        yt: $ytChannel.val().replace('@', ''),
 
         // Appearance Settings
         size: parseInt($size.val(), 10),
@@ -940,20 +907,10 @@ function getSettingsData() {
         // Disabled Features
         disableSync: $sync.is(":checked"),
         disablePruning: $pruning.is(":checked"),
-        disabledCommands: [
-            $disableTTS.is(":checked") ? 'tts' : null,
-            $disableRickroll.is(":checked") ? 'rickroll' : null,
-            $disableYTPlay.is(":checked") ? 'ytplay' : null,
-            $disableYTStop.is(":checked") ? 'ytstop' : null,
-            $disableIMG.is(":checked") ? 'img' : null
-        ].filter(cmd => cmd !== null).join(','),
         
         // Advanced Filtering
         regex: $regex.val(),
         blockedUsers: $blockedUsers.val().replace(/\s+/g, ""),
-
-        // TTS Voice
-        voice: $voice.val(),
 
         // Pronoun Customization
         pronounColorMode: $pronounColorMode.val(),
@@ -983,7 +940,6 @@ function sendSettingsToHost(event) {
     const settings = {
         // Channel Settings
         channel: $channel.val(),
-        yt: $ytChannel.val().replace('@', ''), // OLD: youtubeChannel, NEW: yt
 
         // Appearance Settings
         size: parseInt($size.val(), 10), // OLD: textSize, NEW: size
@@ -1016,20 +972,10 @@ function sendSettingsToHost(event) {
         // Disabled Features
         disableSync: $sync.is(":checked"), // OLD: disableEmoteSync, NEW: disableSync
         disablePruning: $pruning.is(":checked"), // OLD: disableMessagePruning, NEW: disablePruning
-        disabledCommands: [
-            $disableTTS.is(":checked") ? 'tts' : null,
-            $disableRickroll.is(":checked") ? 'rickroll' : null,
-            $disableYTPlay.is(":checked") ? 'ytplay' : null,
-            $disableYTStop.is(":checked") ? 'ytstop' : null,
-            $disableIMG.is(":checked") ? 'img' : null
-        ].filter(cmd => cmd !== null).join(','),
         
         // Advanced Filtering
         regex: $regex.val(), // OLD: regexBlacklist, NEW: regex
         blockedUsers: $blockedUsers.val().replace(/\s+/g, ""),
-
-        // TTS Voice
-        voice: $voice.val(), // OLD: ttsVoice, NEW: voice
 
         // Pronoun Customization (These already match)
         pronounColorMode: $pronounColorMode.val(),
@@ -1116,7 +1062,6 @@ function showUrl(event) {
 
 const $generator = $("form[name='generator']");
 const $channel = $('input[name="channel"]');
-const $ytChannel = $('input[name="yt-channel"]');
 const $animate = $('input[name="animate"]');
 const $bots = $('input[name="bots"]');
 const $fade_bool = $("input[name='fade_bool']");
@@ -1138,7 +1083,6 @@ const $emoteScale = $("select[name='emote_scale']");
 const $scale = $("select[name='scale']");
 const $font = $("select[name='font']");
 const $height = $("select[name='height']");
-const $voice = $("select[name='voice']");
 const $custom_font = $("input[name='custom_font']");
 const $stroke = $("select[name='stroke']");
 const $weight = $("select[name='weight']");
@@ -1155,11 +1099,6 @@ const $blockedUsers = $('input[name="blocked_users"]');
 const $sms = $('input[name="sms"]');
 const $messageImage = $('input[name="message_image"]');
 const $bigEmotes = $('input[name="big_emotes"]');
-const $disableTTS = $('input[name="disable_tts"]');
-const $disableRickroll = $('input[name="disable_rickroll"]');
-const $disableYTPlay = $('input[name="disable_ytplay"]');
-const $disableYTStop = $('input[name="disable_ytstop"]');
-const $disableIMG = $('input[name="disable_img"]');
 const $pronounColorMode = $('select[name="pronoun_color_mode"]');
 const $pronounColor1 = $('input[name="pronoun_single_color1"]');
 const $pronounColor2 = $('input[name="pronoun_single_color2"]');
@@ -1185,11 +1124,6 @@ $reset.click(resetForm);
 $goBack.click(backToForm);
 $sms.change(smsUpdate);
 $bigEmotes.change(bigEmoteUpdate);
-$disableTTS.change(commandsUpdate);
-$disableRickroll.change(commandsUpdate);
-$disableYTPlay.change(commandsUpdate);
-$disableYTStop.change(commandsUpdate);
-$disableIMG.change(commandsUpdate);
 $pronounColorMode.change(pronounColorModeUpdate);
 $pronounColor1.change(updatePronounColors);
 $pronounColor2.change(updatePronounColors);

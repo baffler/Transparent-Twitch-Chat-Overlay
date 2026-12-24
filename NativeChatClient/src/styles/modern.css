@@ -841,29 +841,6 @@ section form {
   animation: fadeInDown 0.3s;
 }
 
-.voice-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
-  gap: 10px;
-  list-style: none;
-  padding: 0;
-}
-
-.voice-list li {
-  background-color: var(--surface-lighter);
-  padding: 8px 12px;
-  border-radius: 5px;
-  transition: all 0.2s;
-  text-align: center;
-}
-
-.voice-list li:hover {
-  background-color: var(--primary);
-  color: #111;
-  transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
-}
-
 /* Donation Section Enhancement */
 .donation-content {
   position: relative;

@@ -129,11 +129,8 @@ Chat = {
     readable: null,
     disableSync: null,
     disablePruning: null,
-    yt: null,
-    voice: null,
     bigSoloEmotes: null,
     messageImage: null,
-    disabledCommands: null,
     scale: null,
     showPronouns: null,
     pronounColorMode: null,
@@ -162,7 +159,6 @@ Chat = {
     seventvNoUsers: {},
     seventvNonSubs: {},
     colors: {},
-    chatterinoBadges: null,
     cheers: {},
     lines: [],
     bots: ["streamelements", "streamlabs", "nightbot", "moobot", "fossabot"],
@@ -198,9 +194,6 @@ Chat = {
     // Handle special cases that need parsing
     if (cfg.blockedUsers && typeof cfg.blockedUsers === 'string') {
         this.info.blockedUsers = cfg.blockedUsers.split(',');
-    }
-    if (cfg.disabledCommands && typeof cfg.disabledCommands === 'string') {
-        this.info.disabledCommands = cfg.disabledCommands.split(',');
     }
     if (cfg.regex) {
         this.info.regex = new RegExp(cfg.regex);
@@ -704,14 +697,6 @@ Chat = {
                     });
                 */
 
-        $.getJSON("/api/chatterino-badges")
-          .done(function (res) {
-            Chat.info.chatterinoBadges = res.badges;
-          })
-          .fail(function () {
-            Chat.info.chatterinoBadges = [];
-          });
-
       }
 
       // Load cheers images
@@ -991,17 +976,6 @@ Chat = {
       });
     }
 
-    (Chat.info.chatterinoBadges || []).forEach((badge) => {
-      badge.users.forEach((user) => {
-        if (user === userId) {
-          newUserBadges.push({
-            description: badge.tooltip,
-            url: badge.image3 || badge.image2 || badge.image1,
-          });
-        }
-      });
-    });
-
     Chat.info.userBadges[nick] = newUserBadges;
   },
 
@@ -1130,7 +1104,7 @@ Chat = {
     return $chatLine;
   },
 
-  write: function (nick, info, message, service) {
+  write: function (nick, info, message) {
     nick = Chat.sanitizeUsername(nick);
     const lowerNick = nick.toLowerCase();
 	
@@ -1213,13 +1187,6 @@ Chat = {
       var $userInfo = $("<span></span>");
       $userInfo.addClass("user_info");
 
-      // if (service == "youtube") {
-      //     $userInfo.append('<span id="service" style="color:red";>> | </span>')
-      // }
-      // if (service == "twitch") {
-      //     $userInfo.append('<span id="service" style="color:#6441A4;">> | </span>')
-      // }
-
       // Writing badges
       if (!Chat.info.hideBadges) {
         var badges = [];
@@ -1266,7 +1233,6 @@ Chat = {
           "twitchbot",
           "broadcaster",
           "moderator",
-          "youtubemod",
           "vip",
         ];
         if (typeof info.badges === "string") {
@@ -1274,19 +1240,11 @@ Chat = {
             info.badges.split(",").forEach((badge) => {
               badge = badge.split("/");
               var priority = priorityBadges.includes(badge[0]) ? true : false;
-              if (badge[0] == "youtubemod") {
-                badges.push({
-                  description: badge[0],
-                  url: "../styles/yt-mod.webp",
-                  priority: priority,
-                });
-              } else {
-                badges.push({
-                  description: badge[0],
-                  url: Chat.info.badges[badge[0] + ":" + badge[1]],
-                  priority: priority,
-                });
-              }
+              badges.push({
+                description: badge[0],
+                url: Chat.info.badges[badge[0] + ":" + badge[1]],
+                priority: priority,
+              });
             });
           }
         }
@@ -1335,135 +1293,122 @@ Chat = {
       $username.html(info["display-name"] ? info["display-name"] : nick); // if display name is set, use that instead of twitch name
       var $usernameCopy = null;
       // check the info for seventv paints and add them to the username
-      if (service != "youtube") {
-        if (Chat.info.seventvPaints[nick] && Chat.info.seventvPaints[nick].length > 0) {
-          // console.log("Found 7tv paints for " + nick);
-          $usernameCopy = $username.clone();
-          $usernameCopy.css("position", "absolute");
-          $usernameCopy.css("color", "transparent");
-          $usernameCopy.css("z-index", "-1");
-          if (Chat.info.center) {
-            $usernameCopy.css("max-width", "29.9%");
-            $usernameCopy.css("padding-right", "0.5em");
-            $usernameCopy.css("text-overflow", "clip");
-          }
-          paint = Chat.info.seventvPaints[nick][0];
-          if (paint.type === "gradient") {
-            $username.css("background-image", paint.backgroundImage);
-          } else if (paint.type === "image") {
-            $username.css(
-              "background-image",
-              "url(" + paint.backgroundImage + ")"
-            );
-            $username.css("background-color", color);
-            $username.css("background-position", "center");
-          }
-          let userShadow = "";
-          if (Chat.info.stroke) {
-            // console.log("Stroke is " + Chat.info.stroke)
-            if (Chat.info.stroke === 1) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            } else if (Chat.info.stroke === 2) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            }
-          }
-          // Process paint.filter to handle large blur drop-shadows correctly
-          let finalFilter = '';
-          if (paint.filter) {
-            // Fix the regex to properly capture entire drop-shadow expressions including closing parenthesis
-            const dropShadows = paint.filter.match(/drop-shadow\([^)]*\)/g) || [];
-            // console.log("Drop shadows: ", dropShadows);
-            const smallBlurShadows = [];
-            const largeBlurShadows = [];
-
-            // Check if shadows already form a stroke effect
-            const hasStrokeEffect = detectStrokeEffect(dropShadows);
-            if (hasStrokeEffect) {
-              // console.log("Detected existing stroke effect in paint shadows, disabling additional stroke");
-              userShadow = "";
-            }
-            
-            // Categorize drop-shadows based on blur radius
-            dropShadows.forEach(shadow => {
-              // Extract the blur radius (third value in px)
-              const blurMatch = shadow.match(/-?\d+(\.\d+)?px\s+-?\d+(\.\d+)?px\s+(\d+(\.\d+)?)px/);
-              if (blurMatch && parseFloat(blurMatch[3]) >= 1) {
-                // console.log("Shadow is large because of blur radius: ", blurMatch[3]);
-                if (!shadow.endsWith("px)")) {
-                  shadow = shadow + ")";
-                }
-                largeBlurShadows.push(shadow);
-              } else {
-                try {
-                  if (!parseFloat(blurMatch[3])) {
-                    // console.log("Couldn't parse blur radius: ", blurMatch[3]);
-                  }
-                } catch (e) {
-                  console.log("Error parsing blur radius for blurMatch: ", blurMatch, "Error: ", e);
-                }
-                try {
-                  // console.log("Shadow is small because of blur radius: ", blurMatch[3]);
-                } catch (e) {
-                  console.log("Error parsing blur radius: ", e);
-                }
-                if (!shadow.endsWith("px)")) {
-                  shadow = shadow + ")";
-                }
-                smallBlurShadows.push(shadow);
-              }
-            });
-
-            // console.log("Small blur shadows: ", smallBlurShadows);
-            // console.log("Large blur shadows: ", largeBlurShadows);
-            
-            // Reconstruct filter with the correct order
-            // Small blur shadows + mentionShadow + large blur shadows
-            
-            if (smallBlurShadows.length > 0) {
-              finalFilter += smallBlurShadows.join(' ');
-            }
-            
-            if (userShadow) {
-              finalFilter += userShadow;
-            }
-            
-            if (largeBlurShadows.length > 0) {
-              finalFilter += ' ' + largeBlurShadows.join(' ');
-            }
-            
-            // Debug log to verify the filter string
-          } else {
-            finalFilter = userShadow;
-          }
-          // console.log("Applied filter:", finalFilter);
-          $username.css("filter", finalFilter);
-          $username.addClass("paint");
-          if (Chat.info.hidePaints) {
-            $username.addClass("nopaint");
-          }
-          $userInfo.append($usernameCopy);
-        } else {
-          let userShadow = "";
-          if (Chat.info.stroke) {
-            if (Chat.info.stroke === 1) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            } else if (Chat.info.stroke === 2) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            }
-          }
-          $username.css("filter", userShadow);
+      if (Chat.info.seventvPaints[nick] && Chat.info.seventvPaints[nick].length > 0) {
+        // console.log("Found 7tv paints for " + nick);
+        $usernameCopy = $username.clone();
+        $usernameCopy.css("position", "absolute");
+        $usernameCopy.css("color", "transparent");
+        $usernameCopy.css("z-index", "-1");
+        if (Chat.info.center) {
+          $usernameCopy.css("max-width", "29.9%");
+          $usernameCopy.css("padding-right", "0.5em");
+          $usernameCopy.css("text-overflow", "clip");
         }
+        paint = Chat.info.seventvPaints[nick][0];
+        if (paint.type === "gradient") {
+          $username.css("background-image", paint.backgroundImage);
+        } else if (paint.type === "image") {
+          $username.css(
+            "background-image",
+            "url(" + paint.backgroundImage + ")"
+          );
+          $username.css("background-color", color);
+          $username.css("background-position", "center");
+        }
+        let userShadow = "";
+        if (Chat.info.stroke) {
+          // console.log("Stroke is " + Chat.info.stroke)
+          if (Chat.info.stroke === 1) {
+            userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
+          } else if (Chat.info.stroke === 2) {
+            userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
+          }
+        }
+        // Process paint.filter to handle large blur drop-shadows correctly
+        let finalFilter = '';
+        if (paint.filter) {
+          // Fix the regex to properly capture entire drop-shadow expressions including closing parenthesis
+          const dropShadows = paint.filter.match(/drop-shadow\([^)]*\)/g) || [];
+          // console.log("Drop shadows: ", dropShadows);
+          const smallBlurShadows = [];
+          const largeBlurShadows = [];
+
+          // Check if shadows already form a stroke effect
+          const hasStrokeEffect = detectStrokeEffect(dropShadows);
+          if (hasStrokeEffect) {
+            // console.log("Detected existing stroke effect in paint shadows, disabling additional stroke");
+            userShadow = "";
+          }
+          
+          // Categorize drop-shadows based on blur radius
+          dropShadows.forEach(shadow => {
+            // Extract the blur radius (third value in px)
+            const blurMatch = shadow.match(/-?\d+(\.\d+)?px\s+-?\d+(\.\d+)?px\s+(\d+(\.\d+)?)px/);
+            if (blurMatch && parseFloat(blurMatch[3]) >= 1) {
+              // console.log("Shadow is large because of blur radius: ", blurMatch[3]);
+              if (!shadow.endsWith("px)")) {
+                shadow = shadow + ")";
+              }
+              largeBlurShadows.push(shadow);
+            } else {
+              try {
+                if (!parseFloat(blurMatch[3])) {
+                  // console.log("Couldn't parse blur radius: ", blurMatch[3]);
+                }
+              } catch (e) {
+                console.log("Error parsing blur radius for blurMatch: ", blurMatch, "Error: ", e);
+              }
+              try {
+                // console.log("Shadow is small because of blur radius: ", blurMatch[3]);
+              } catch (e) {
+                console.log("Error parsing blur radius: ", e);
+              }
+              if (!shadow.endsWith("px)")) {
+                shadow = shadow + ")";
+              }
+              smallBlurShadows.push(shadow);
+            }
+          });
+
+          // console.log("Small blur shadows: ", smallBlurShadows);
+          // console.log("Large blur shadows: ", largeBlurShadows);
+          
+          // Reconstruct filter with the correct order
+          // Small blur shadows + mentionShadow + large blur shadows
+          
+          if (smallBlurShadows.length > 0) {
+            finalFilter += smallBlurShadows.join(' ');
+          }
+          
+          if (userShadow) {
+            finalFilter += userShadow;
+          }
+          
+          if (largeBlurShadows.length > 0) {
+            finalFilter += ' ' + largeBlurShadows.join(' ');
+          }
+          
+          // Debug log to verify the filter string
+        } else {
+          finalFilter = userShadow;
+        }
+        // console.log("Applied filter:", finalFilter);
+        $username.css("filter", finalFilter);
+        $username.addClass("paint");
+        if (Chat.info.hidePaints) {
+          $username.addClass("nopaint");
+        }
+        $userInfo.append($usernameCopy);
       } else {
         let userShadow = "";
-          if (Chat.info.stroke) {
-            // console.log("Stroke is " + Chat.info.stroke)
-            if (Chat.info.stroke === 1) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            } else if (Chat.info.stroke === 2) {
-              userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
-            }
+        if (Chat.info.stroke) {
+          if (Chat.info.stroke === 1) {
+            userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
+          } else if (Chat.info.stroke === 2) {
+            userShadow = " drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px) drop-shadow(rgb(0, 0, 0) 0px 0px 0.5px)"
           }
-          $username.css("filter", userShadow);
+        }
+        $username.css("filter", userShadow);
       }
 
       if (Chat.info.hideColon && !Chat.info.center) {
@@ -1473,7 +1418,7 @@ Chat = {
       $userInfo.append($username);
 
       // Add pronouns if enabled
-      if (Chat.info.showPronouns && service !== "youtube") {
+      if (Chat.info.showPronouns) {
         var $pronoun = $("<span></span>");
         $pronoun.addClass("pronoun");
         
@@ -1498,27 +1443,25 @@ Chat = {
       }
 
       // Updating the 7tv checker
-      if (service != "youtube") {
-        if (Chat.info.seventvCheckers[info["user-id"]]) {
-          // console.log(
-          //   Chat.info.seventvCheckers[info["user-id"]].timestamp +
-          //     60000 -
-          //     Date.now()
-          // );
-          if (
-            Chat.info.seventvCheckers[info["user-id"]].timestamp + 60000 <
-            Date.now()
-          ) {
-            // console.log("7tv checker expired so checking again");
-            Chat.loadUserBadges(nick, info["user-id"]);
-            Chat.loadUserPaints(nick, info["user-id"]);
-            Chat.loadPersonalEmotes(info["user-id"]);
-            const data = {
-              enabled: true,
-              timestamp: Date.now(),
-            };
-            Chat.info.seventvCheckers[info["user-id"]] = data;
-          }
+      if (Chat.info.seventvCheckers[info["user-id"]]) {
+        // console.log(
+        //   Chat.info.seventvCheckers[info["user-id"]].timestamp +
+        //     60000 -
+        //     Date.now()
+        // );
+        if (
+          Chat.info.seventvCheckers[info["user-id"]].timestamp + 60000 <
+          Date.now()
+        ) {
+          // console.log("7tv checker expired so checking again");
+          Chat.loadUserBadges(nick, info["user-id"]);
+          Chat.loadUserPaints(nick, info["user-id"]);
+          Chat.loadPersonalEmotes(info["user-id"]);
+          const data = {
+            enabled: true,
+            timestamp: Date.now(),
+          };
+          Chat.info.seventvCheckers[info["user-id"]] = data;
         }
       }
 
@@ -1618,8 +1561,8 @@ Chat = {
           return { word: replacedWord, isReplaced: false };
         }
 
-        // Check personal emotes if not YouTube
-        if (!isReplaced && service !== "youtube" && Chat.info.seventvPersonalEmotes[info["user-id"]]) {
+        // Check personal emotes
+        if (!isReplaced && Chat.info.seventvPersonalEmotes[info["user-id"]]) {
           Object.entries(Chat.info.seventvPersonalEmotes[info["user-id"]]).forEach((emote) => {
             if (word === emote[0]) {
               let replacement;
@@ -1669,34 +1612,32 @@ Chat = {
 
       // message = escapeHtml(message);
 
-      if (service != "youtube") {
-        if (info.bits && parseInt(info.bits) > 0) {
-          var bits = parseInt(info.bits);
-          var parsed = false;
-          for (cheerType of Object.entries(Chat.info.cheers)) {
-            var regex = new RegExp(cheerType[0] + "\\d+\\s*", "ig");
-            if (message.search(regex) > -1) {
-              message = message.replace(regex, "");
+      if (info.bits && parseInt(info.bits) > 0) {
+        var bits = parseInt(info.bits);
+        var parsed = false;
+        for (cheerType of Object.entries(Chat.info.cheers)) {
+          var regex = new RegExp(cheerType[0] + "\\d+\\s*", "ig");
+          if (message.search(regex) > -1) {
+            message = message.replace(regex, "");
 
-              if (!parsed) {
-                var closest = 1;
-                for (cheerTier of Object.keys(cheerType[1])
-                  .map(Number)
-                  .sort((a, b) => a - b)) {
-                  if (bits >= cheerTier) closest = cheerTier;
-                  else break;
-                }
-                message =
-                  '<img class="cheer_emote" src="' +
-                  cheerType[1][closest].image +
-                  '" /><span class="cheer_bits" style="color: ' +
-                  cheerType[1][closest].color +
-                  ';">' +
-                  bits +
-                  "</span> " +
-                  message;
-                parsed = true;
+            if (!parsed) {
+              var closest = 1;
+              for (cheerTier of Object.keys(cheerType[1])
+                .map(Number)
+                .sort((a, b) => a - b)) {
+                if (bits >= cheerTier) closest = cheerTier;
+                else break;
               }
+              message =
+                '<img class="cheer_emote" src="' +
+                cheerType[1][closest].image +
+                '" /><span class="cheer_bits" style="color: ' +
+                cheerType[1][closest].color +
+                ';">' +
+                bits +
+                "</span> " +
+                message;
+              parsed = true;
             }
           }
         }
@@ -1717,53 +1658,6 @@ Chat = {
         message = message.replace(/>(\s+)</g, '><');
         message = message.replace(/(<img[^>]*class="emote"[^>]*>)\s+(<img[^>]*class="emote"[^>]*>)/g, '$1$2');
       });
-
-      if (service == "youtube") {
-        message = "";
-        info.runs.forEach((run) => {
-          if ('emoji' in run) {
-            // This is an EmojiRun
-            message += `<img class="emote" src="${run.emoji.image[0].url}">`;
-          } else if ('text' in run) {
-            // This is a TextRun
-            message += run.text;
-          } else {
-            // Fallback for any unexpected run type
-            message += run.toString().replace(/>/g, '&gt;');
-          }
-        });
-
-        // Object.entries(Chat.info.emotes).forEach((emote) => {
-        //   const emoteRegex = new RegExp(`(^|\\s)${escapeRegExp(emote[0])}($|\\s)`, 'g');
-        //   if (emoteRegex.test(message)) {
-        //     let replacement;
-        //     if (emote[1].upscale) {
-        //       replacement = `<img class="emote upscale" src="${emote[1].image}"/>`;
-        //     } else if (emote[1].zeroWidth) {
-        //       replacement = `<img class="emote" data-zw="true" src="${emote[1].image}"/>`;
-        //     } else {
-        //       replacement = `<img class="emote" src="${emote[1].image}"/>`;
-        //     }
-        //     replacements[emote[0]] = replacement;
-        //   }
-        // });
-
-        // var replacementKeys = Object.keys(replacements);
-        // replacementKeys.sort(function (a, b) {
-        //   return b.length - a.length;
-        // });
-
-        // replacementKeys.forEach((replacementKey) => {
-        //   var regex = new RegExp(
-        //     "(" + escapeRegExp(replacementKey) + ")",
-        //     "g"
-        //   );
-        //   message = message.replace(regex, replacements[replacementKey]);
-        //   message = message.replace(/\s+/g, ' ').trim();
-        //   message = message.replace(/>(\s+)</g, '><');
-        //   message = message.replace(/(<img[^>]*class="emote"[^>]*>)\s+(<img[^>]*class="emote"[^>]*>)/g, '$1$2');
-        // });
-      }
 
       if (window.twemoji && typeof window.twemoji.parse === "function") {
         message = window.twemoji.parse(message);
@@ -2149,421 +2043,6 @@ Chat = {
               }
               // #endregion RELOAD CHAT
 
-              // #region RICKROLL
-              if (
-                (message.params[1].toLowerCase() === "!chat rickroll" ||
-                  message.params[1].toLowerCase() === "!chatis rickroll") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("rickroll")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  console.log("Native Chat: Rickrolling...");
-                  appendMedia("video", "../media/rickroll.webm")
-                  return;
-                }
-              }
-              // #endregion RICKROLL
-
-              // #region Video
-              if (
-                message.params[1].toLowerCase().startsWith("!chat video") || message.params[1].toLowerCase().startsWith("!chatis video") &&
-                typeof message.tags.badges === "string"
-              ) {
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  const commandPrefix = message.params[1].toLowerCase().startsWith("!chat video") ? "!chat video" : "!chatis video";
-                  var fullCommand = message.params[1].slice(commandPrefix.length).trim();
-                  findVideoFile(fullCommand).then(result => {
-                    if (result) {
-                      console.log(`Native Chat: Playing ` + result);
-                      appendMedia("video", `../media/${result}`)
-                    } else {
-                      console.log("Video file not found");
-                    }
-                  });
-                  return;
-                }
-              }
-              // #endregion Video
-
-              // #region TTS
-              if (
-                message.params[1].toLowerCase().startsWith("!chat tts") || message.params[1].toLowerCase().startsWith("!chatis tts") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("tts")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-
-                if (flag) {
-                  const commandPrefix = message.params[1].toLowerCase().startsWith("!chat tts") ? "!chat tts" : "!chatis tts";
-                  var fullCommand = message.params[1].slice(commandPrefix.length).trim();
-
-                  const schema = {
-                    v: String,
-                    voice: String,
-                    s: String
-                  };
-
-                  const { flags, rest } = parseFlags(fullCommand, schema);
-
-                  var text = rest;
-                  var voice = "Brian"; // Default voice
-
-                  const allowedVoices = [
-                    "Brian", "Ivy", "Justin", "Russell", "Nicole", "Emma", "Amy", "Joanna",
-                    "Salli", "Kimberly", "Kendra", "Joey", "Mizuki", "Chantal", "Mathieu",
-                    "Maxim", "Hans", "Raveena", "Tatyana"
-                  ];
-
-                  if (Chat.info.voice) {
-                    normalizedVoiceConfig = Chat.info.voice.charAt(0).toUpperCase() + Chat.info.voice.slice(1).toLowerCase();
-                    // console.log(normalizedVoiceConfig);
-                    if (allowedVoices.includes(normalizedVoiceConfig)) {
-                      voice = normalizedVoiceConfig;
-                    }
-                  }
-
-                  // Check for voice in flags
-                  const potentialVoice = flags.v || flags.voice || flags.s;
-                  if (potentialVoice) {
-                    const normalizedVoice = potentialVoice.charAt(0).toUpperCase() + potentialVoice.slice(1).toLowerCase();
-                    if (allowedVoices.includes(normalizedVoice)) {
-                      voice = normalizedVoice;
-                    }
-                  }
-
-                  // Use the queue system instead of direct playback
-                  queueTTS(text, voice);
-                  console.log(`Native Chat: Queued TTS Audio ... [Voice: ${voice}]`);
-                  return;
-                }
-              }
-              // #endregion TTS
-
-              // #region YouTube Embed
-              if (
-                message.params[1].toLowerCase().startsWith("!chat ytplay") || message.params[1].toLowerCase().startsWith("!chatis ytplay") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("ytplay")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  // Parse command arguments
-                  const commandPrefix = message.params[1].toLowerCase().startsWith("!chat ytplay") ? "!chat ytplay" : "!chatis ytplay";
-                  const commandArgs = message.params[1].slice(commandPrefix.length).trim();
-                  
-                  // Extract URL and parameters using regex
-                  const urlMatch = commandArgs.match(/(?:https?:\/\/)?(?:www\.)?(?:youtube\.com|youtu\.be)\/[^\s]+/i);
-                  if (!urlMatch) {
-                    console.log("Native Chat: No valid YouTube URL found in command");
-                    return;
-                  }
-                  
-                  const youtubeUrl = urlMatch[0];
-                  const remainingText = commandArgs.replace(youtubeUrl, "").trim();
-                  
-                  // Parse duration and start time parameters (-d for duration, -s for start time)
-                  let duration = 5; // Default duration in seconds
-                  let startTime = null; // Will be determined from URL or default to 0
-                  
-                  const durationMatch = remainingText.match(/-d\s+(\d+)/);
-                  if (durationMatch && durationMatch[1]) {
-                    duration = parseInt(durationMatch[1]);
-                  }
-                  
-                  const startMatch = remainingText.match(/-s\s+(\d+)/);
-                  if (startMatch && startMatch[1]) {
-                    startTime = parseInt(startMatch[1]);
-                  }
-
-                  const forceOnTopMatch = remainingText.match(/-f/);
-                  const forceOnTop = forceOnTopMatch ? true : false;
-                  
-                  // Extract video ID and process timestamp
-                  const videoId = extractYoutubeVideoId(youtubeUrl);
-                  if (!videoId) {
-                    console.log("Native Chat: Could not extract YouTube video ID");
-                    return;
-                  }
-                  
-                  const timestamp = extractYoutubeTimestamp(youtubeUrl, startTime);
-                  
-                  console.log(`Native Chat: Playing YouTube video ${videoId} starting at ${timestamp}s for ${duration}s ${forceOnTop ? 'on top' : 'behind text'}`);
-                  
-                  embedYoutubeVideo(videoId, timestamp, duration, forceOnTop);
-                  return;
-                }
-              }
-              // #endregion YouTube Embed
-
-              // #region YouTube Stop
-              if (
-                message.params[1].toLowerCase().startsWith("!chat ytstop") || message.params[1].toLowerCase().startsWith("!chatis ytstop") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("ytstop")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  console.log("Native Chat: Stopping YouTube embed");
-                  // SendInfoText("Stopping YouTube embed");
-                  removeCurrentMedia();
-                  return;
-                }
-              }
-              // #endregion YouTube Stop
-
-              // #region Image Display
-              if (
-                message.params[1].toLowerCase().startsWith("!chat img") || message.params[1].toLowerCase().startsWith("!chatis img") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("img")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  // Parse the command to extract image URL or emote name
-                  // Check if the command starts with !chat img or !chatis img
-                  const commandPrefix = message.params[1].toLowerCase().startsWith("!chat img") ? "!chat img" : "!chatis img";
-                  // Extract the full command after the prefix
-                  const fullCommand = message.params[1].slice(commandPrefix.length).trim();
-                  
-                  // Define the schema for flag parsing
-                  const schema = {
-                    d: Number,   // Duration in seconds
-                    f: Boolean,  // Force on top flag
-                    s: Number,   // Alternate flag for duration
-                    t: Number,   // Alternate flag for duration
-                    o: Number,   // Opacity
-                    w: Number,   // Width
-                    h: Number,   // Height
-                    duration: Number,
-                  };
-                  
-                  // Parse flags and text
-                  const { flags, rest } = parseFlags(fullCommand, schema);
-                  
-                  // Get the image source (URL or emote name)
-                  let imageSource = rest.trim();
-                  
-                  // Check if it's a URL
-                  const isURL = /^https?:\/\//i.test(imageSource);
-                  
-                  // Get duration from flags (default 5 seconds)
-                  const duration = flags.d || flags.duration || flags.s || flags.t || 5;
-                  
-                  // Get force on top flag
-                  const forceOnTop = flags.f || false;
-
-                  const opacity = flags.o || 1;
-                  if (opacity < 0) opacity = 0;
-                  if (opacity > 1) opacity = 1;
-                  
-                  if (isURL) {
-                    // It's a URL, display directly
-                    console.log(`Native Chat: Displaying image from URL for ${duration}s`);
-                    const img = appendMedia("image", imageSource, forceOnTop, opacity);
-                    
-                    // Auto-remove after duration
-                    setTimeout(() => {
-                      removeCurrentMedia('image');
-                    }, duration * 1000);
-                    
-                  } else {
-                    // First check if the user has personal 7tv emotes
-                    if (Chat.info.seventvPersonalEmotes[message.tags["user-id"]]) {
-                      let personalEmote = null;
-                      Object.entries(Chat.info.seventvPersonalEmotes[message.tags["user-id"]]).forEach((emote) => {
-                        if (imageSource === emote[0]) {
-                          personalEmote = emote[1];
-                        }
-                      });
-                      if (personalEmote) {
-                        console.log(`Native Chat: Displaying personal emote "${personalEmote.name}" for ${duration}s`);
-                        const img = appendMedia("image", personalEmote.image, forceOnTop, opacity);
-                        
-                        // Auto-remove after duration
-                        setTimeout(() => {
-                          removeCurrentMedia('image');
-                        }, duration * 1000);
-                        
-                        return;
-                      }
-                    }
-
-                    // Check if it's a native Twitch emote
-                    let isTwitchEmote = false;
-                    let twitchEmoteId = null;
-                    
-                    if (typeof message.tags.emotes === "string" && message.tags.emotes !== "") {
-                      try {
-                        // Split the emotes string by /
-                        const emoteParts = message.tags.emotes.split("/");
-                        
-                        // Loop through each emote data
-                        for (const emoteData of emoteParts) {
-                          // Split by colon to get ID and positions
-                          const twitchEmote = emoteData.split(":");
-                          
-                          // Skip if invalid format
-                          if (twitchEmote.length < 2) continue;
-                          
-                          // Get the first position
-                          const indexesData = twitchEmote[1].split(",")[0];
-                          if (!indexesData) continue;
-                          
-                          // Get start and end indexes
-                          const indexes = indexesData.split("-");
-                          if (indexes.length !== 2) continue;
-                          
-                          const startIndex = parseInt(indexes[0]);
-                          const endIndex = parseInt(indexes[1]);
-                          
-                          // Get the emote name from the message
-                          var emojis = new RegExp("[\u1000-\uFFFF]+", "g");
-                          var aux = message.params[1].replace(emojis, " ");
-                          
-                          // Check if indices are valid
-                          if (isNaN(startIndex) || isNaN(endIndex) || 
-                            startIndex < 0 || endIndex >= aux.length || 
-                            startIndex > endIndex) continue;
-                          
-                          // Extract the emote code
-                          var emoteCode = aux.substr(startIndex, endIndex - startIndex + 1);
-                          
-                          // Check if it matches the requested emote
-                          if (emoteCode.toLowerCase() === imageSource.toLowerCase()) {
-                            isTwitchEmote = true;
-                            twitchEmoteId = twitchEmote[0];
-                            break;
-                          }
-                        }
-                        
-                        // If found, display the Twitch emote
-                        if (isTwitchEmote && twitchEmoteId) {
-                          console.log(`Native Chat: Displaying Twitch emote "${imageSource}" for ${duration}s`);
-                          const emoteUrl = `https://static-cdn.jtvnw.net/emoticons/v2/${twitchEmoteId}/default/dark/3.0`;
-                          const img = appendMedia("image", emoteUrl, forceOnTop, opacity);
-                          
-                          // Auto-remove after duration
-                          setTimeout(() => {
-                            removeCurrentMedia('image');
-                          }, duration * 1000);
-                          
-                          return;
-                        }
-                      } catch (error) {
-                        console.error("Error parsing Twitch emotes:", error);
-                      }
-                    }
-
-                    // Check if it's an emote from the available emotes
-                    const emoteFound = Object.entries(Chat.info.emotes).find(
-                      ([emoteName]) => emoteName.toLowerCase() === imageSource.toLowerCase()
-                    );
-                    
-                    if (emoteFound) {
-                      console.log(`Native Chat: Displaying emote "${emoteFound[0]}" for ${duration}s`);
-                      const img = appendMedia("image", emoteFound[1].image, forceOnTop, opacity);
-                      
-                      // Auto-remove after duration
-                      setTimeout(() => {
-                        removeCurrentMedia('image');
-                      }, duration * 1000);
-                      
-                    } else {
-                      console.log(`Native Chat: Emote "${imageSource}" not found`);
-                    }
-                  }
-                  return;
-                }
-              }
-              // #endregion Image Display
-
-              // #region Test Messages
-              if (
-                message.params[1].toLowerCase().startsWith("!chat test") &&
-                typeof message.tags.badges === "string"
-              ) {
-                if (Chat.info.disabledCommands.includes("test")) return;
-                var flag = false;
-                message.tags.badges.split(",").forEach((badge) => {
-                  badge = badge.split("/");
-                  if (badge[0] === "moderator" || badge[0] === "broadcaster") {
-                    flag = true;
-                    return;
-                  }
-                });
-                
-                if (flag) {
-                  // Parse the command to extract the number of messages to generate
-                  const fullCommand = message.params[1].slice("!chat test".length).trim();
-                  
-                  // Default to 5 messages if not specified
-                  let numMessages = 5;
-                  
-                  // Try to parse the number from the command
-                  const numArg = parseInt(fullCommand);
-                  if (!isNaN(numArg) && numArg > 0 && numArg <= 50) {
-                    numMessages = numArg;
-                  }
-                  
-                  console.log(`Native Chat: Generating ${numMessages} test messages...`);
-                  
-                  // Generate and display the test messages
-                  generateTestMessages(numMessages);
-                  
-                  return;
-                }
-              }
-              // #endregion Test Messages
-
               // #endregion COMMANDS
 
               if (Chat.info.hideCommands) {
@@ -2591,7 +2070,6 @@ Chat = {
                 if (
                   Chat.info.bttvBadges &&
                   Chat.info.seventvBadges &&
-                  Chat.info.chatterinoBadges &&
                   Chat.info.ffzapBadges &&
                   !Chat.info.userBadges[nick]
                 )
@@ -2614,7 +2092,7 @@ Chat = {
                 Chat.loadUserPaints(nick, message.tags["user-id"]);
               }
 
-              Chat.write(nick, message.tags, message.params[1], "twitch");
+              Chat.write(nick, message.tags, message.params[1]);
               return;
           }
         });
@@ -2624,434 +2102,6 @@ Chat = {
 };
 
 
-
-// Function to generate random test messages with exact Twitch IRC structure
-function generateTestMessages(count) {
-  console.log("[Test Messages] Starting test message generation");
-  try {
-    // Sample usernames for test messages
-    // Load usernames from the file
-    const usernames = [];
-    
-    // Make a synchronous AJAX request to get the usernames file
-    $.ajax({
-      url: './styles/usernames.txt',
-      async: false,
-      dataType: 'text',
-      success: function(data) {
-        // Split the data by new lines and filter out empty lines
-        const lines = data.split('\n').filter(line => line.trim() !== '');
-        // Add each line to the usernames array
-        lines.forEach(line => {
-          const username = line.trim().replace(/[^a-zA-Z0-9_]/g, ''); // Sanitize username
-          if (username.length > 0) {
-            usernames.push(username);
-          }
-        });
-      },
-      error: function(xhr, status, error) {
-        console.error("[Test Messages] Error loading usernames:", error);
-      }
-    });
-
-    console.log(`[Test Messages] Loaded ${usernames.length} usernames`);
-    if (usernames.length === 0) {
-      console.error("[Test Messages] No usernames found, aborting message generation");
-      return;
-    }
-
-    // Sample messages to choose from
-    const messageTemplates = [
-      "Hello chat! How's everyone doing?",
-      "This stream is so entertaining!",
-      "I can't believe that just happened!",
-      "LOL that was hilarious",
-      "gg wp",
-      "Is this a new emote?",
-      "That's awesome!",
-      "I'm just lurking while working",
-      "First time here, love the stream",
-      "Any recommendations for other streams?",
-      "This chat widget is so cool",
-      "Wait what happened? I was away",
-      "Greetings from [country]!",
-      "Anyone else having a good day?",
-      "Let's go!",
-      "Nice play!",
-      "That was incredible",
-      "Wow, did not expect that"
-    ];
-
-    // Create a queue for messages to avoid sending them all at once
-    const messageQueue = [];
-    const twitchColors = [
-      "#FF0000", "#0000FF", "#008000", "#B22222", "#FF7F50", 
-      "#9ACD32", "#FF4500", "#2E8B57", "#DAA520", "#D2691E", 
-      "#5F9EA0", "#1E90FF", "#FF69B4", "#8A2BE2", "#00FF7F"
-    ];
-
-    // Chance settings
-    const EMOTE_CHANCE = 0.7;  // 70% chance of adding an emote
-    const PAINT_CHANCE = 0.3;  // 30% chance of using 7TV paint
-    const EMOTE_ONLY_CHANCE = 0.2; // 20% chance of emote-only message
-
-    // Get available emotes from Chat.info.emotes
-    const availableEmotes = Object.keys(Chat.info.emotes);
-    // console.log(`[Test Messages] Found ${availableEmotes.length} available emotes`);
-    
-    // Generate UUID-like message IDs (format: xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)
-    function generateMessageId() {
-      const pattern = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx';
-      return pattern.replace(/[xy]/g, function(c) {
-        const r = Math.random() * 16 | 0, v = c === 'x' ? r : (r & 0x3 | 0x8);
-        return v.toString(16);
-      });
-    }
-    
-    // Create messages with exact Twitch IRC tag structure
-    // console.log("[Test Messages] Creating messages with exact Twitch IRC structure");
-    
-    // Process paint data early to avoid async issues
-    $.getJSON("./styles/unique-paint-types.json")
-      .done(function(paintData) {
-        try {
-          // console.log("[Test Messages] Paint data loaded successfully");
-          
-          if (!paintData || !paintData.data || !paintData.data.cosmetics || !paintData.data.cosmetics.paints) {
-            console.error("[Test Messages] Error: Invalid paint data structure", paintData);
-            createAndSendMessages([]);
-            return;
-          }
-          
-          const availablePaints = paintData.data.cosmetics.paints;
-          // console.log(`[Test Messages] Found ${availablePaints.length} available paints`);
-          createAndSendMessages(availablePaints);
-        } catch (error) {
-          console.error("[Test Messages] Error processing paint data:", error);
-          createAndSendMessages([]);
-        }
-      })
-      .fail(function(error) {
-        console.error("[Test Messages] Failed to load paint data:", error);
-        createAndSendMessages([]);
-      });
-    
-    // Create and send test messages
-    function createAndSendMessages(availablePaints) {
-      // Pronoun types for test users
-      const pronounTypes = [
-        { display: "He/Him", name: "hehim" },
-        { display: "She/Her", name: "sheher" },
-        { display: "They/Them", name: "theythem" },
-        { display: "She/They", name: "shethem" },
-        { display: "He/They", name: "hethem" },
-        { display: "He/She", name: "heshe" },
-        { display: "Xe/Xem", name: "xexem" },
-        { display: "Fae/Faer", name: "faefaer" },
-        { display: "Ve/Ver", name: "vever" },
-        { display: "Ae/Aer", name: "aeaer" },
-        { display: "Zie/Hir", name: "ziehir" },
-        { display: "Per/Per", name: "perper" },
-        { display: "E/Em", name: "eem" },
-        { display: "It/Its", name: "itits" }
-      ];
-      
-      // Create messages
-      for (let i = 0; i < count; i++) {
-        const username = usernames[Math.floor(Math.random() * usernames.length)] + `${Math.floor(Math.random() * 1000000).toString()}`;
-        const userId = (Math.floor(Math.random() * 900000) + 100000).toString();
-        const roomId = "123456789";
-        
-        // Assign random pronouns to test users (only if pronouns are enabled)
-        if (Chat.info.showPronouns) {
-          // 80% chance of having pronouns (some users might not have them set)
-          if (Math.random() < 0.8) {
-            const randomPronoun = pronounTypes[Math.floor(Math.random() * pronounTypes.length)];
-            Chat.info.pronouns[username] = randomPronoun.display;
-            
-            // Also ensure the pronoun type mapping exists
-            if (!Chat.info.pronounTypes[randomPronoun.name]) {
-              Chat.info.pronounTypes[randomPronoun.name] = randomPronoun.display;
-            }
-            
-            // console.log(`[Test Messages] Assigned pronouns "${randomPronoun.display}" to user ${username}`);
-          }
-        }
-        
-        // Generate message content
-        let emoteOnly = Math.random() < EMOTE_ONLY_CHANCE;
-        let textMessage;
-        
-        if (emoteOnly) {
-          // Create an emote-only message with 1-2 random emotes
-          const emoteCount = Math.floor(Math.random() * 2) + 1;
-          const selectedEmotes = [];
-          
-          for (let j = 0; j < emoteCount; j++) {
-            if (availableEmotes.length > 0) {
-              const randomIndex = Math.floor(Math.random() * availableEmotes.length);
-              const randomEmote = availableEmotes[randomIndex];
-              selectedEmotes.push(randomEmote);
-            }
-          }
-          
-          textMessage = selectedEmotes.join(" ");
-          console.log(`[Test Messages] Created emote-only message: "${textMessage}"`);
-        } else {
-          // Start with a base message from templates
-          textMessage = messageTemplates[Math.floor(Math.random() * messageTemplates.length)];
-          
-          // Maybe add a mention
-          if (Math.random() < 0.3) {
-            const mentionedUser = usernames[Math.floor(Math.random() * usernames.length)] + `${Math.floor(Math.random() * 1000000).toString()}`;
-            // Initialize empty paint array for every user to prevent undefined errors
-            if (!Chat.info.seventvPaints[mentionedUser]) {
-              Chat.info.seventvPaints[mentionedUser] = [];
-            }
-
-            // Assign random pronouns to mentioned users too (only if pronouns are enabled)
-            if (Chat.info.showPronouns && Math.random() < 0.8) {
-              const randomPronoun = pronounTypes[Math.floor(Math.random() * pronounTypes.length)];
-              Chat.info.pronouns[mentionedUser] = randomPronoun.display;
-              
-              // Also ensure the pronoun type mapping exists
-              if (!Chat.info.pronounTypes[randomPronoun.name]) {
-                Chat.info.pronounTypes[randomPronoun.name] = randomPronoun.display;
-              }
-            }
-
-            // 30% chance of using a Twitch color, else generate a random hex
-            let mentionColor;
-            if (Math.random() < 0.3) {
-              mentionColor = twitchColors[Math.floor(Math.random() * twitchColors.length)];
-            } else {
-              // Generate random hex color
-              mentionColor = '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-            }
-            if (Chat.info.readable) {
-              if (mentionColor === "#8A2BE2") {
-                mentionColor = "#C797F4";
-              }
-              if (mentionColor === "#008000") {
-                mentionColor = "#00FF00";
-              }
-              if (mentionColor === "#2420d9") {
-                mentionColor = "#BCBBFC";
-              }
-              var colorIsReadable = tinycolor.isReadable("#18181b", mentionColor, {});
-              var readableColor = tinycolor(mentionColor);
-              while (!colorIsReadable) {
-                readableColor = readableColor.lighten(5);
-                colorIsReadable = tinycolor.isReadable("#18181b", readableColor, {});
-              }
-              mentionColor = readableColor
-            }
-            Chat.info.colors[mentionedUser] = mentionColor;
-
-            // Apply paint to some mentioned users
-            const mentionUsePaint = Math.random() < PAINT_CHANCE && availablePaints.length > 0;
-            let mentionHasPaint = false;
-            
-            if (mentionUsePaint) {
-              try {
-                // console.log(`[Test Messages] Applying paint to user: ${mentionedUser}`);
-                mentionHasPaint = true;
-                
-                const mentionRandomPaintIndex = Math.floor(Math.random() * availablePaints.length);
-                const mentionRandomPaint = availablePaints[mentionRandomPaintIndex];
-                
-                // Create paint based on type
-                if (mentionRandomPaint.function === "URL") {
-                  // Image paint
-                  let mentionShadows = "";
-                  if (mentionRandomPaint.shadows && Array.isArray(mentionRandomPaint.shadows)) {
-                    try {
-                      mentionShadows = createDropShadows(mentionRandomPaint.shadows);
-                    } catch (error) {
-                      console.error(`[Test Messages] Error creating shadows: ${error.message}`);
-                    }
-                  }
-                  
-                  Chat.info.seventvPaints[mentionedUser] = [{
-                    type: "image",
-                    name: mentionRandomPaint.name,
-                    backgroundImage: mentionRandomPaint.image_url,
-                    filter: mentionShadows
-                  }];
-                } else {
-                  // Gradient paint
-                  try {
-                    if (Array.isArray(mentionRandomPaint.stops) && mentionRandomPaint.stops.length > 0) {
-                      const mentionGradient = createGradient(
-                        mentionRandomPaint.angle || 0,
-                        mentionRandomPaint.stops,
-                        mentionRandomPaint.function || "LINEAR_GRADIENT",
-                        mentionRandomPaint.shape || "circle",
-                        mentionRandomPaint.repeat || false
-                      );
-                      
-                      let mentionShadows = "";
-                      if (mentionRandomPaint.shadows && Array.isArray(mentionRandomPaint.shadows)) {
-                        mentionShadows = createDropShadows(mentionRandomPaint.shadows);
-                      }
-                      
-                      Chat.info.seventvPaints[mentionedUser] = [{
-                        type: "gradient",
-                        name: mentionRandomPaint.name,
-                        backgroundImage: mentionGradient,
-                        filter: mentionShadows
-                      }];
-                    }
-                  } catch (error) {
-                    console.error(`[Test Messages] Error creating gradient: ${error.message}`);
-                  }
-                }
-              } catch (error) {
-                console.error(`[Test Messages] Error applying paint: ${error.message}`);
-              }
-            }
-
-            textMessage = textMessage + " @" + mentionedUser;
-          }
-          
-          // console.log(`[Test Messages] Created text message: "${textMessage.substring(0, 30)}${textMessage.length > 30 ? '...' : ''}"`)
-        }
-        
-        // Create a Twitch IRC tag object with ALL required fields
-        const isMod = Math.random() < 0.2;
-        const isBroadcaster = Math.random() < 0.1;
-        const color = Math.random() < 0.3 ? twitchColors[Math.floor(Math.random() * twitchColors.length)] : '#' + Math.floor(Math.random() * 16777215).toString(16).padStart(6, '0');
-        
-        // Create badges string
-        let badgesString = "";
-        if (isBroadcaster) {
-          badgesString = "broadcaster/1";
-        } else if (isMod) {
-          badgesString = "moderator/1";
-        }
-        
-        // Complete tags object that exactly matches real Twitch IRC messages
-        const tags = {
-          "badge-info": "",
-          "badges": badgesString,
-          "client-nonce": Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15),
-          "color": color,
-          "display-name": username,
-          "emotes": "",
-          "first-msg": "0",
-          "flags": "",
-          "id": generateMessageId(),
-          "mod": isMod ? "1" : "0",
-          "room-id": roomId,
-          "subscriber": "0",
-          "tmi-sent-ts": Date.now().toString(),
-          "turbo": "0",
-          "user-id": userId,
-          "user-type": ""
-        };
-        
-        // Initialize empty paint array for every user to prevent undefined errors
-        if (!Chat.info.seventvPaints[username]) {
-          Chat.info.seventvPaints[username] = [];
-        }
-        
-        // Apply paint to some users
-        const usePaint = Math.random() < PAINT_CHANCE && availablePaints.length > 0;
-        let hasPaint = false;
-        
-        if (usePaint) {
-          try {
-            // console.log(`[Test Messages] Applying paint to user: ${username}`);
-            hasPaint = true;
-            
-            const randomPaintIndex = Math.floor(Math.random() * availablePaints.length);
-            const randomPaint = availablePaints[randomPaintIndex];
-            
-            // Create paint based on type
-            if (randomPaint.function === "URL") {
-              // Image paint
-              let shadows = "";
-              if (randomPaint.shadows && Array.isArray(randomPaint.shadows)) {
-                try {
-                  shadows = createDropShadows(randomPaint.shadows);
-                } catch (error) {
-                  console.error(`[Test Messages] Error creating shadows: ${error.message}`);
-                }
-              }
-              
-              Chat.info.seventvPaints[username] = [{
-                type: "image",
-                name: randomPaint.name,
-                backgroundImage: randomPaint.image_url,
-                filter: shadows
-              }];
-            } else {
-              // Gradient paint
-              try {
-                if (Array.isArray(randomPaint.stops) && randomPaint.stops.length > 0) {
-                  const gradient = createGradient(
-                    randomPaint.angle || 0,
-                    randomPaint.stops,
-                    randomPaint.function || "LINEAR_GRADIENT",
-                    randomPaint.shape || "circle",
-                    randomPaint.repeat || false
-                  );
-                  
-                  let shadows = "";
-                  if (randomPaint.shadows && Array.isArray(randomPaint.shadows)) {
-                    shadows = createDropShadows(randomPaint.shadows);
-                  }
-                  
-                  Chat.info.seventvPaints[username] = [{
-                    type: "gradient",
-                    name: randomPaint.name,
-                    backgroundImage: gradient,
-                    filter: shadows
-                  }];
-                }
-              } catch (error) {
-                console.error(`[Test Messages] Error creating gradient: ${error.message}`);
-              }
-            }
-          } catch (error) {
-            console.error(`[Test Messages] Error applying paint: ${error.message}`);
-          }
-        }
-        
-        // Add message to queue
-        messageQueue.push({
-          username,
-          tags,
-          message: textMessage,
-          delay: 200 + Math.floor(Math.random() * 300),
-          hasPaint: hasPaint
-        });
-      }
-      
-      // Send messages with delays
-      let cumulativeDelay = 0;
-      messageQueue.forEach((item, index) => {
-        cumulativeDelay += item.delay;
-        setTimeout(() => {
-          try {
-            // console.log(`[Test Messages] Sending message ${index+1}/${messageQueue.length} (user: ${item.username}, has paint: ${item.hasPaint})`);
-            Chat.write(item.username, item.tags, item.message, "twitch");
-          } catch (error) {
-            console.error(`[Test Messages] Error sending message: ${error.message}`);
-            console.error(error.stack);
-          }
-        }, cumulativeDelay);
-      });
-      
-      // Notify user
-      SendInfoText(`Generated ${count} test messages`);
-    }
-  } catch (error) {
-    console.error("[Test Messages] Critical error:", error);
-    console.error(error.stack);
-    SendInfoText("Error generating test messages");
-  }
-}
 
 function detectStrokeEffect(dropShadows) {
   // Bail early if there aren't enough shadows to form a stroke

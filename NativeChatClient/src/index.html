@@ -266,40 +266,8 @@
                     can use in chat.
                 </p>
                 <ul>
-                    <li><em>!nativechat refresh</em> - Refreshes the emotes in chat.</li>
-                    <li><em>!nativechat reload</em> - Reloads the overlay.</li>
-                    <li><em>!nativechat test [num]</em> - Sends a number of generated test messages into the chat widget. The number is optional and defaults to 5.</li>
-                    <li><em>!nativechat tts</em> - Lets you send a tts message (Also can specify a voice with -v {voice}).</li>
-                    <li><em>!nativechat img [emote_name] or [link] -d [duration] -o [opacity]</em> - Shows the emote image or url image. (duration defaults to 5s if not specified, opacity is 0-1 - default of 1)</li>
-                </ul>
-            </div>
-        </details>
-
-        <details class="elevation-2 slideUp">
-            <summary>Voices</summary>
-            <div class="details-content">
-                <p>
-                    <em>Native Chat</em> supports the following voices:
-                </p>
-                <ul class="voice-list">
-                    <li>Brian</li>
-                    <li>Ivy</li>
-                    <li>Justin</li>
-                    <li>Russell</li>
-                    <li>Nicole</li>
-                    <li>Emma</li>
-                    <li>Amy</li>
-                    <li>Joanna</li>
-                    <li>Salli</li>
-                    <li>Kimberly</li>
-                    <li>Kendra</li>
-                    <li>Joey</li>
-                    <li>Mizuki (Japanese)</li>
-                    <li>Chantal (French)</li>
-                    <li>Mathieu (French)</li>
-                    <li>Maxim (Russian)</li>
-                    <li>Hans (German)</li>
-                    <li>Raveena (Indian)</li>
+                    <li><em>!chat refresh</em> - Refreshes the emotes in chat.</li>
+                    <li><em>!chat reload</em> - Reloads the overlay.</li>
                 </ul>
             </div>
         </details> -->
@@ -314,10 +282,6 @@
                     <div class="form_row">
                         <label for="channel">Twitch</label>
                         <input type="text" name="channel" required placeholder="Twitch channel name" class="standardized-width" />
-                    </div>
-                    <div class="form_row">
-                        <label for="yt-channel">YouTube</label>
-                        <input type="text" name="yt-channel" placeholder="YouTube ID or Handle (Optional)" class="standardized-width" />
                     </div>
                 </div>
             </div>
@@ -421,29 +385,6 @@
                                     <option value="5">Thick</option>
                                 </select>
                             </div>
-                            <div class="form-field compact-dropdown">
-                                <label for="voice">TTS Voice</label>
-                                <select name="voice" class="standardized-width">
-                                    <option value="Brian" selected>Brian</option>
-                                    <option value="Ivy">Ivy</option>
-                                    <option value="Justin">Justin</option>
-                                    <option value="Russell">Russell</option>
-                                    <option value="Nicole">Nicole</option>
-                                    <option value="Emma">Emma</option>
-                                    <option value="Amy">Amy</option>
-                                    <option value="Joanna">Joanna</option>
-                                    <option value="Salli">Salli</option>
-                                    <option value="Kimberly">Kimberly</option>
-                                    <option value="Kendra">Kendra</option>
-                                    <option value="Joey">Joey</option>
-                                    <option value="Mizuki">Mizuki (Japanese)</option>
-                                    <option value="Chantal">Chantal (French)</option>
-                                    <option value="Mathieu">Mathieu (French)</option>
-                                    <option value="Maxim">Maxim (Russian)</option>
-                                    <option value="Hans">Hans (German)</option>
-                                    <option value="Raveena">Raveena (Indian)</option>
-                                </select>
-                            </div>
                             <div class="form-field message-image-field">
                                 <label for="message_image">SMS Image URLs</label>
                                 <input type="text" name="message_image" placeholder="URLs for SMS corner images comma separated (optional)" class="standardized-width" />
@@ -532,14 +473,6 @@
                                 <div class="checkbox-row">
                                     <label for="center" data-tooltip="Similar to StreamLabs chat widget">Center Theme</label>
                                     <input type="checkbox" name="center" id="center" />
-                                </div>
-                                <div class="checkbox-row">
-                                    <label for="disable_tts" data-tooltip="Disable being able to send tts messages">Disable TTS</label>
-                                    <input type="checkbox" name="disable_tts" id="disable_tts" />
-                                </div>
-                                <div class="checkbox-row">
-                                    <label for="disable_img" data-tooltip="Disable the img chat command">Disable IMG</label>
-                                    <input type="checkbox" name="disable_img" id="disable_img" />
                                 </div>
                                 <div class="checkbox-row">
                                     <label for="sms" data-tooltip="Click for more info">

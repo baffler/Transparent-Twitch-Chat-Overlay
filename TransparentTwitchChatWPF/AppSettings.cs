@@ -403,17 +403,8 @@ public class jChatConfig
     [JsonPropertyName("regex")] // OLD: regexBlacklist
     public string Regex { get; set; } = "";
 
-    [JsonPropertyName("yt")] // OLD: youtubeChannel
-    public string Yt { get; set; } = "";
-
-    [JsonPropertyName("voice")] // OLD: ttsVoice
-    public string Voice { get; set; } = "";
-
     [JsonPropertyName("messageImage")] // OLD: smsMessageImage
     public string MessageImage { get; set; } = "";
-
-    [JsonPropertyName("disabledCommands")]
-    public string DisabledCommands { get; set; } = "";
 
     [JsonPropertyName("pronounColorMode")]
     public string PronounColorMode { get; set; } = "default";

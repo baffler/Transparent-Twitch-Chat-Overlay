@@ -65,6 +65,7 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - OAuth tokens must not be logged.
 - Runtime scripts should be bundled or pinned, not loaded from `latest` CDN URLs.
 - The overlay must remain transparent and lightweight.
+- Removed in 1.0.6 and not to be ported back: text-to-speech, YouTube chat and playback, the `img`, `video`, `rickroll` and `test` chat commands, and Chatterino badges. They were built for OBS or relied on Cyan Chat's server. `!chat refresh` and `!chat reload` remain, for mods and the broadcaster.
 
 ## License Notes
 
