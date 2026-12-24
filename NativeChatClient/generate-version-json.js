@@ -44,7 +44,7 @@ const manifest = {
     id: 'native-chat',
     name: 'NativeChat',
     version: pkg.version,
-    protocolVersion: 1,
+    protocolVersion: 2,
     minimumAppVersion: '1.1.0',
     generatedAtUtc: new Date().toISOString(),
     entryPoints: {

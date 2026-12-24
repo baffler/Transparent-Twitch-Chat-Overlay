@@ -3,6 +3,8 @@
 
 <head>
     <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <!-- Only code shipped with the app may run here. Add a host to connect-src when the chat needs a new API. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' wss://irc-ws.chat.twitch.tv https://7tv.io wss://events.7tv.io https://api.betterttv.net https://api.frankerfacez.com https://cdn.frankerfacez.com https://api.ffzap.com https://api.ivr.fi https://pronouns.alejo.io; base-uri 'none'; form-action 'none'">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
@@ -11,16 +13,13 @@
     <!-- favicon -->
     <link rel="icon" type="image/webp" href="../img/ttco.webp">
 
-    <link rel="preconnect" href="https://fonts.gstatic.com">
-    <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;500;600;700&family=Dancing+Script:wght@400;500;600;700&family=Indie+Flower&family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&family=Noto+Sans+JP:wght@100;300;400;500;700;900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Source+Code+Pro:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,900;1,200;1,300;1,400;1,500;1,600;1,700;1,900&family=Press+Start+2P&family=Wallpoet&display=swap"
-        rel="stylesheet">
+    <link rel="stylesheet" href="../styles/fonts.css">
 
-    <script src="jquery.min.js"></script>
+    <script src="../jquery.min.js"></script>
     <script src="irc-message.js"></script>
     <script src="reconnecting-websocket.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/@twemoji/api@17.0.2/dist/twemoji.min.js" crossorigin="anonymous"></script>
+    <script src="twemoji.min.js"></script>
     <script src="tinycolor.js"></script>
-    <!-- <script src="credentials.js?v=1721346623"></script> -->
     <script src="settings.js"></script>
     <script src="utils.js"></script>
     <!-- <script>document.write('<script src="utils.js?dev=' + Date.now() + '"><\/script>');</script> -->

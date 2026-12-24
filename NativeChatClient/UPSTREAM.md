@@ -66,6 +66,8 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - Runtime scripts should be bundled or pinned, not loaded from `latest` CDN URLs.
 - The overlay must remain transparent and lightweight.
 - Removed in 1.0.6 and not to be ported back: text-to-speech, YouTube chat and playback, the `img`, `video`, `rickroll` and `test` chat commands, and Chatterino badges. They were built for OBS or relied on Cyan Chat's server. `!chat refresh` and `!chat reload` remain, for mods and the broadcaster.
+- Since 1.0.7 the page never receives the Twitch token: `TwitchAPI(path)` asks the host to make the call (protocol 2). A Content-Security-Policy allows only scripts shipped with the client, so upstream code that uses CDN scripts, inline handlers, or direct Helix calls must be adapted.
+- Bundled versions: jQuery 4.1.0, Twemoji script 17.0.2 (emoji images still load from jsDelivr), and the fonts in `src/fonts/webfonts`. jQuery 4 needs quoted attribute selectors, such as `[data-id="..."]`.
 
 ## License Notes
 

@@ -26,7 +26,7 @@ public class NativeChatFileManager
 
     private const string ManifestEntryName = "nativechat-manifest.json";
     private const string VersionEntryName = "version.json";
-    private const int SupportedProtocolVersion = 1;
+    public const int SupportedProtocolVersion = 2;
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

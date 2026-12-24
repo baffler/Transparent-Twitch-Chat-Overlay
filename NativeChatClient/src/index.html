@@ -2,6 +2,8 @@
 <html>
 
 <head>
+    <!-- Only code shipped with the app may run here. -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; base-uri 'none'; form-action 'none'" />
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <meta http-equiv="Pragma" content="no-cache" />
     <meta http-equiv="Expires" content="0" />
@@ -11,11 +13,7 @@
     <meta content="Native Chat is a static, self-hosted chat overlay for use with Transparent Twitch Chat Overlay." property="og:description" />
     <meta content="#00D9FF" data-react-helmet="true" name="theme-color" />
     <link rel="icon" type="image/webp" href="img/ttco.webp" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" />
-    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet" />
-    <link
-        href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@300;400;500;600;700&family=Dancing+Script:wght@400;500;600;700&family=Indie+Flower&family=Lato:ital,wght@0,100;0,300;0,400;0,700;0,900;1,100;1,300;1,400;1,700;1,900&family=Noto+Sans+JP:wght@100;300;400;500;700;900&family=Roboto:ital,wght@0,100;0,300;0,400;0,500;0,700;0,900;1,100;1,300;1,400;1,500;1,700;1,900&family=Source+Code+Pro:ital,wght@0,200;0,300;0,400;0,500;0,600;0,700;0,900;1,200;1,300;1,400;1,500;1,600;1,700;1,900&family=Press+Start+2P&family=Wallpoet&display=swap"
-        rel="stylesheet" />
+    <link rel="stylesheet" href="styles/fonts.css" />
     <link rel="stylesheet" href="styles/style.css?v=1" />
     <link rel="stylesheet" href="styles/modern.css?v=1" />
     <link rel="stylesheet" href="styles/coloris.min.css"/>
@@ -476,19 +474,19 @@
                                 </div>
                                 <div class="checkbox-row">
                                     <label for="sms" data-tooltip="Click for more info">
-                                        <a href="javascript:void(0);" onclick="event.preventDefault(); showPopup('sms-theme')" style="color:var(--primary);">SMS Theme*</a>
+                                        <a href="#" data-popup="sms-theme" style="color:var(--primary);">SMS Theme*</a>
                                     </label>
                                     <input type="checkbox" name="sms" id="sms" />
                                 </div>
                                 <div class="checkbox-row">
                                     <label for="sync" data-tooltip="Click for more info">
-                                        <a href="javascript:void(0);" onclick="event.preventDefault(); showPopup('emote-sync')" style="color:var(--primary);">Disable Emote Sync*</a>
+                                        <a href="#" data-popup="emote-sync" style="color:var(--primary);">Disable Emote Sync*</a>
                                     </label>
                                     <input type="checkbox" name="sync" id="sync" />
                                 </div>
                                 <div class="checkbox-row">
                                     <label for="pruning" data-tooltip="Click for more info">
-                                        <a href="javascript:void(0);" onclick="event.preventDefault(); showPopup('message-pruning')" style="color:var(--primary);">Disable Message Pruning*</a>
+                                        <a href="#" data-popup="message-pruning" style="color:var(--primary);">Disable Message Pruning*</a>
                                     </label>
                                     <input type="checkbox" name="pruning" id="pruning" />
                                 </div>
@@ -517,7 +515,7 @@
                 <div id="submit_container" class="elevation-2">
                     <div class="preview">
                         <label>
-                            <a href="javascript:void(0);" onclick="toggleTheme()">Preview</a>
+                            <a href="#" id="toggle_theme">Preview</a>
                         </label>
                     </div>
                     <div id="example" style='font-family: "Baloo Tammudu 2", cursive'>

@@ -11,9 +11,3 @@ public class WebMessage
     public string Type { get; set; }
     public object Payload { get; set; }
 }
-
-public class Credentials
-{
-    public string Token { get; set; }
-    public string ClientId { get; set; }
-}

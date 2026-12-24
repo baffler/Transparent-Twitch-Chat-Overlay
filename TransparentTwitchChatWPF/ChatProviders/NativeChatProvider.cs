@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 using TransparentTwitchChatWPF.Helpers;
 using TransparentTwitchChatWPF.Properties;
+using TransparentTwitchChatWPF.Twitch;
 
 namespace TransparentTwitchChatWPF.ChatProviders;
 
@@ -22,18 +23,13 @@ public class NativeChatProvider : IChatProvider
     public Task ConfigureAsync(CoreWebView2 coreWebView2)
     {
         // PostWebMessageAsJson delivers to whatever document is loaded,
-        // so never send config or credentials unless it's NativeChat itself.
+        // so never send config unless it's NativeChat itself.
         if (!OverlayPathHelper.IsNativeChatUri(coreWebView2.Source))
             return Task.CompletedTask;
 
         SyncChannelSettings();
 
         PostWebMessage(coreWebView2, "config", App.Settings.jChatSettings);
-        PostWebMessage(coreWebView2, "credentials", new
-        {
-            ClientId = "yv4bdnndvd4gwsfw7jnfixp0mnofn7",
-            Token = App.Settings.GeneralSettings.OAuthToken
-        });
 
         return Task.CompletedTask;
     }
@@ -68,6 +64,39 @@ public class NativeChatProvider : IChatProvider
             return;
 
         PostWebMessage(coreWebView2, "hostMessage", new { Text = text, Nick = nick, Color = color });
+    }
+
+    /// <summary>
+    /// Answers a "twitchApi" request from NativeChat. The page gets the result, never the token.
+    /// </summary>
+    public static async Task HandleTwitchApiRequestAsync(CoreWebView2 coreWebView2, JsonElement request)
+    {
+        if (!request.TryGetProperty("id", out JsonElement idElement) ||
+            idElement.ValueKind != JsonValueKind.Number ||
+            !idElement.TryGetInt32(out int id))
+        {
+            return;
+        }
+
+        string path = request.TryGetProperty("path", out JsonElement pathElement) &&
+                      pathElement.ValueKind == JsonValueKind.String
+            ? pathElement.GetString()
+            : null;
+
+        string token = App.Settings.GeneralSettings.OAuthToken;
+        JsonElement? data = await NativeChatTwitchApi.GetAsync(path, token);
+
+        // The view may have moved to another page while Twitch was answering.
+        if (!OverlayPathHelper.IsNativeChatUri(coreWebView2.Source))
+            return;
+
+        PostWebMessage(coreWebView2, "twitchApiResult", new
+        {
+            Id = id,
+            Ok = data.HasValue,
+            SignedIn = !string.IsNullOrEmpty(token),
+            Data = data
+        });
     }
 
     private static void PostWebMessage(CoreWebView2 coreWebView2, string type, object payload)

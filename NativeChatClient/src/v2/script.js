@@ -33,12 +33,8 @@
 })(jQuery);
 
 let config = {};
-let credentials = {};
-// This flag helps us know when it's safe to start the chat
-let hasReceivedConfig = false;
-let hasReceivedCredentials = false;
 let hasStartedNativeChat = false;
-const nativeChatProtocolVersion = 1;
+const nativeChatProtocolVersion = 2;
 const nativeChatHost = window.chrome && window.chrome.webview ? window.chrome.webview : null;
 
 if (nativeChatHost) {
@@ -50,15 +46,12 @@ nativeChatHost.addEventListener('message', event => {
   switch (message.type) {
       case 'config':
           config = message.payload;
-          hasReceivedConfig = true;
           console.log("Configuration received:", config);
           break;
 
-      case 'credentials':
-          credentials = message.payload;
-          hasReceivedCredentials = true;
-          console.log("Credentials received.");
-          break;
+      case 'twitchApiResult':
+          HandleTwitchApiResult(message.payload);
+          return;
 
       case 'hostMessage':
           // Redemptions and notices from the TTCO host. Rendered as text only.
@@ -72,10 +65,9 @@ nativeChatHost.addEventListener('message', event => {
           return;
   }
 
-  // Only connect after both objects have been received
-  if (hasReceivedConfig && hasReceivedCredentials && !hasStartedNativeChat) {
+  if (!hasStartedNativeChat) {
       hasStartedNativeChat = true;
-      console.log(`All data received. Connecting to channel: ${config.channel}`);
+      console.log(`Connecting to channel: ${config.channel}`);
       
       // Apply the settings and connect
       Chat.applySettings(config);
@@ -460,7 +452,7 @@ Chat = {
   },
 
   load: function (callback) {
-    GetTwitchUserID(Chat.info.channel, credentials).done(function (res) {
+    GetTwitchUserID(Chat.info.channel).done(function (res) {
       let error = false;
       if (res.error) {
         console.log("Error getting user ID: " + res.error);
@@ -479,10 +471,8 @@ Chat = {
         Chat.loadEmotes(Chat.info.channelID);
         seven_ws(Chat.info.channel);
 
-        client_id = res.client_id;
-
         // Load channel colors
-        TwitchAPI("/chat/color?user_id=" + Chat.info.channelID, credentials).done(
+        TwitchAPI("/chat/color?user_id=" + Chat.info.channelID).done(
           function (res) {
             res = res.data[0];
             Chat.info.colors[Chat.info.channel] = Chat.getUserColor(Chat.info.channel, res);
@@ -610,7 +600,7 @@ Chat = {
       }
 
       // Load badges
-      TwitchAPI("/chat/badges/global", credentials).done(function (res) {
+      TwitchAPI("/chat/badges/global").done(function (res) {
         console.log("Global badges received by caller:", res.data?.length);
         res?.data.forEach((badge) => {
           badge?.versions.forEach((version) => {
@@ -619,7 +609,7 @@ Chat = {
           });
         });
 
-        TwitchAPI("/chat/badges?broadcaster_id=" + Chat.info.channelID, credentials).done(
+        TwitchAPI("/chat/badges?broadcaster_id=" + Chat.info.channelID).done(
           function (res) {
             console.log("Channel badges received by caller:", res.data?.length);
             res?.data.forEach((badge) => {
@@ -700,7 +690,7 @@ Chat = {
       }
 
       // Load cheers images
-      TwitchAPI("/bits/cheermotes?broadcaster_id=" + Chat.info.channelID, credentials).done(
+      TwitchAPI("/bits/cheermotes?broadcaster_id=" + Chat.info.channelID).done(
         function (res) {
           res = res.data;
           res.forEach((action) => {
@@ -1215,7 +1205,7 @@ Chat = {
             $userInfo.append($sourceBadge);
           } else {
             // We don't have the badge URL yet, so we need to fetch it for the first time
-            TwitchAPI(`/users?id=${info["source-room-id"]}`, credentials).done(
+            TwitchAPI(`/users?id=${info["source-room-id"]}`).done(
               function (res) {
                 sourceBadgeUrl = res.data[0].profile_image_url;
                 Chat.info.sharedBadge = sourceBadgeUrl;
@@ -1864,7 +1854,7 @@ Chat = {
 
   clearChat: function(nick) {
     setTimeout(function() {
-        $('.chat_line[data-nick=' + nick + ']').remove();
+        $('.chat_line[data-nick="' + $.escapeSelector(nick) + '"]').remove();
     }, 200);
   },
 
@@ -1925,7 +1915,7 @@ Chat = {
 
   clearMessage: function (id) {
     setTimeout(function () {
-      $(".chat_line[data-id=" + id + "]").remove();
+      $('.chat_line[data-id="' + $.escapeSelector(id) + '"]').remove();
     }, 100);
   },
 

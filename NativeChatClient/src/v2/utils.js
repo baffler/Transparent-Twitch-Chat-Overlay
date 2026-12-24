@@ -63,24 +63,6 @@ function ShowTwitchApiAuthNotice(reason) {
     }
 }
 
-function TwitchOAuth(credentials) {
-    return $.ajax({
-        type: "GET",
-        url: "https://id.twitch.tv/oauth2/validate",
-        dataType: "json",
-        headers: {'Authorization': 'Bearer ' + credentials.token},
-        success : function(result) {
-            //set your variable to the result
-            console.log('NativeChat: helix json aquired user_id');
-            // console.log(url)
-            // console.log(result)
-        },
-        error : function(result) {
-            ShowTwitchApiAuthNotice("Twitch OAuth validation failed.");
-        }
-    });
-}
-
 const TWITCH_API_FALLBACKS = {
     "/users": function(url) {
         const loginMatch = url.match(/[?&]login=([^&]+)/);
@@ -152,7 +134,44 @@ const TWITCH_API_FALLBACKS = {
     // /chat/color and /bits/cheermotes have no IVR equivalent — will reject gracefully
 };
 
-function TwitchAPI(url, credentials) {
+const pendingTwitchApiRequests = new Map();
+let lastTwitchApiRequestId = 0;
+
+// Asks the app to make a Twitch API call, so the OAuth token never reaches this page.
+// The app only accepts the paths used here. Rejects with { signedIn } when there is no result.
+function RequestTwitchApi(path) {
+    return $.Deferred(function(def) {
+        if (!nativeChatHost) {
+            def.reject({ signedIn: false });
+            return;
+        }
+
+        const id = ++lastTwitchApiRequestId;
+        // Chat waits for the first lookup, so never leave it hanging.
+        const timeout = setTimeout(() => HandleTwitchApiResult({ id: id, ok: false, signedIn: true }), 15000);
+
+        pendingTwitchApiRequests.set(id, function(result) {
+            clearTimeout(timeout);
+            if (result.ok) {
+                def.resolve(result.data);
+            } else {
+                def.reject({ signedIn: result.signedIn });
+            }
+        });
+
+        nativeChatHost.postMessage({ type: "twitchApi", id: id, path: path });
+    }).promise();
+}
+
+function HandleTwitchApiResult(result) {
+    const complete = result && pendingTwitchApiRequests.get(result.id);
+    if (!complete) return;
+
+    pendingTwitchApiRequests.delete(result.id);
+    complete(result);
+}
+
+function TwitchAPI(url) {
     return $.Deferred(function(def) {
         function tryFallback(url, notifyIfNoFallback) {
             // Find a matching fallback by checking if the url starts with any known key
@@ -175,39 +194,25 @@ function TwitchAPI(url, credentials) {
             def.reject({ error: "No fallback available for: " + url });
         }
 
-        if (credentials && credentials.token && credentials.token !== "") {
-            $.ajax({
-                type: "GET",
-                url: "https://api.twitch.tv/helix" + url,
-                dataType: "json",
-                headers: {
-                    'Authorization': 'Bearer ' + credentials.token,
-                    'Client-Id': credentials.clientId
-                },
-                success: function(res) {
-                    console.log('NativeChat: GET ' + url);
-                    def.resolve(res);
-                },
-                error: function(err) {
-                    console.log(err);
+        RequestTwitchApi(url)
+            .done(function(res) { def.resolve(res); })
+            .fail(function(error) {
+                if (error.signedIn) {
                     ShowTwitchApiAuthNotice("Twitch API request failed for: " + url);
-                    tryFallback(url, false);
                 }
+                tryFallback(url, !error.signedIn);
             });
-        } else {
-            tryFallback(url, true);
-        }
     }).promise();
 }
 
-function GetTwitchUserID(channel, credentials) {
+function GetTwitchUserID(channel) {
     return $.Deferred(function(def) {
         // Helper function to handle the unauthenticated fallback
         function fetchFromIVR() {
-			console.log("No valid Twitch credentials found. IVR fallback: fetching for channel:", JSON.stringify(channel));
+            console.log("Twitch user lookup unavailable. IVR fallback: fetching for channel:", JSON.stringify(channel));
             $.getJSON("https://api.ivr.fi/v2/twitch/user?login=" + channel)
                 .done(function(res) {
-					console.log("IVR raw response:", JSON.stringify(res));
+                    console.log("IVR raw response:", JSON.stringify(res));
                     const user = Array.isArray(res) ? res[0] : res;
                     if (user && user.id) {
                         def.resolve({
@@ -216,8 +221,7 @@ function GetTwitchUserID(channel, credentials) {
                                 login: user.login,
                                 display_name: user.displayName,
                                 profile_image_url: user.logo
-                            }],
-                            client_id: credentials ? credentials.clientId : null
+                            }]
                         });
                     } else {
                         def.resolve({ error: "User not found via fallback API", data: [] });
@@ -228,29 +232,9 @@ function GetTwitchUserID(channel, credentials) {
                 });
         }
 
-        // Check if we actually have a token to use the official API
-        if (credentials && credentials.token && credentials.token !== "") {
-            $.ajax({
-                url: "https://api.twitch.tv/helix/users?login=" + channel,
-                type: "GET",
-                headers: {
-                    "Client-ID": credentials.clientId,
-                    "Authorization": "Bearer " + credentials.token
-                },
-                success: function(res) {
-                    // Inject the client_id into the response so script.js can use it
-                    res.client_id = credentials.clientId;
-                    def.resolve(res);
-                },
-                error: function(err) {
-                    // If the official API fails (e.g., the user's token expired), use the fallback
-                    fetchFromIVR();
-                }
-            });
-        } else {
-            // If no token was provided at all, skip straight to the fallback
-            fetchFromIVR();
-        }
+        RequestTwitchApi("/users?login=" + channel)
+            .done(function(res) { def.resolve(res); })
+            .fail(fetchFromIVR);
     }).promise();
 }
 

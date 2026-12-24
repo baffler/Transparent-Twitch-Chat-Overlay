@@ -268,10 +268,12 @@ document.addEventListener('DOMContentLoaded', function() {
     initializePreview();
 });
 
-// Unified popup show function
-function showPopup(type) {
-    popup.open(type);
-}
+document.querySelectorAll('[data-popup]').forEach(link => {
+    link.addEventListener('click', event => {
+        event.preventDefault();
+        popup.open(link.dataset.popup);
+    });
+});
 
 function sizeUpdate(event) {
     let scale = $emoteScale.val();
@@ -792,10 +794,10 @@ function setupThemeToggle() {
   }
 }
 
-function toggleTheme() {
-    const example = document.getElementById('example');
-    example.classList.toggle('white');
-}
+document.getElementById('toggle_theme').addEventListener('click', event => {
+    event.preventDefault();
+    document.getElementById('example').classList.toggle('white');
+});
 
 // Add layout improvement functions
 
@@ -1133,32 +1135,32 @@ const $pronounColorMode = $('select[name="pronoun_color_mode"]');
 const $pronounColor1 = $('input[name="pronoun_single_color1"]');
 const $pronounColor2 = $('input[name="pronoun_single_color2"]');
 
-$fade_bool.change(fadeOption);
-$size.change(sizeUpdate);
-$emoteScale.change(sizeUpdate);
-$font.change(fontUpdate);
-$height.change(heightUpdate);
-$custom_font.change(customFontUpdate);
-$stroke.change(strokeUpdate);
-$weight.change(weightUpdate);
-$shadow.change(shadowUpdate);
-$small_caps.change(capsUpdate);
-$center.change(centerUpdate);
-$badges.change(badgesUpdate);
-$paints.change(paintsUpdate);
-$colon.change(colonUpdate);
-$generator.submit(sendSettingsToHost);
-$url.click(copyUrl);
-$alert.click(showUrl);
-$reset.click(resetForm);
-$goBack.click(backToForm);
-$sms.change(smsUpdate);
-$bigEmotes.change(bigEmoteUpdate);
-$pronounColorMode.change(pronounColorModeUpdate);
-$pronounColor1.change(updatePronounColors);
-$pronounColor2.change(updatePronounColors);
-$pronounColorMode.change(pronounColorModeUpdate);
-$pronouns.change(pronounsUpdate);
+$fade_bool.on("change", fadeOption);
+$size.on("change", sizeUpdate);
+$emoteScale.on("change", sizeUpdate);
+$font.on("change", fontUpdate);
+$height.on("change", heightUpdate);
+$custom_font.on("change", customFontUpdate);
+$stroke.on("change", strokeUpdate);
+$weight.on("change", weightUpdate);
+$shadow.on("change", shadowUpdate);
+$small_caps.on("change", capsUpdate);
+$center.on("change", centerUpdate);
+$badges.on("change", badgesUpdate);
+$paints.on("change", paintsUpdate);
+$colon.on("change", colonUpdate);
+$generator.on("submit", sendSettingsToHost);
+$url.on("click", copyUrl);
+$alert.on("click", showUrl);
+$reset.on("click", resetForm);
+$goBack.on("click", backToForm);
+$sms.on("change", smsUpdate);
+$bigEmotes.on("change", bigEmoteUpdate);
+$pronounColorMode.on("change", pronounColorModeUpdate);
+$pronounColor1.on("change", updatePronounColors);
+$pronounColor2.on("change", updatePronounColors);
+$pronounColorMode.on("change", pronounColorModeUpdate);
+$pronouns.on("change", pronounsUpdate);
 
 // Pronoun color customization functions
 function pronounsUpdate(event) {

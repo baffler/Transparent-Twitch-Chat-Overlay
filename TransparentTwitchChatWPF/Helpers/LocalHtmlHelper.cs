@@ -65,7 +65,7 @@ namespace TransparentTwitchChatWPF.Helpers
         /// <summary>
         /// Virtual host name that WebView2 maps to the NativeChat folder.
         /// Uses the reserved .example TLD so it can never collide with a real site.
-        /// This host is the only origin trusted with the host bridge and credentials.
+        /// This host is the only origin trusted with the host bridge.
         /// </summary>
         public static string GetNativeChatHostname()
         {

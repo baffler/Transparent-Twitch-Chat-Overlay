@@ -904,7 +904,7 @@ public partial class MainWindow : Window, BrowserWindow
     private void webView_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
     {
         // In NativeChat mode the main view should only ever show NativeChat (or the local repair page).
-        // Anything else would receive the config/credentials meant for NativeChat, so send it to the browser.
+        // Anything else would receive the messages meant for NativeChat, so send it to the browser.
         if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat)
             return;
 
@@ -1091,13 +1091,19 @@ public partial class MainWindow : Window, BrowserWindow
                         return;
                     }
 
+                    if (type == "twitchApi")
+                    {
+                        await NativeChatProvider.HandleTwitchApiRequestAsync(webView.CoreWebView2, root);
+                        return;
+                    }
+
                     if (type == "NativeChatReady")
                     {
                         int protocolVersion = root.TryGetProperty("protocolVersion", out JsonElement protocolElement)
                             ? protocolElement.GetInt32()
                             : 0;
 
-                        if (protocolVersion > 1)
+                        if (protocolVersion > NativeChatFileManager.SupportedProtocolVersion)
                         {
                             _logger.LogWarning(
                                 "NativeChat protocol {ProtocolVersion} is newer than this app supports.",
