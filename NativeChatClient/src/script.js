@@ -26,7 +26,6 @@ function populateFormFromSettings(settings) {
     $regex.val(settings.regex);
     $blockedUsers.val(settings.blockedUsers);
     $messageImage.val(settings.messageImage);
-    $custom_font.val(settings.font); // Assuming font name is stored here if custom
 
     // --- Populate Dropdowns ---
     $size.val(settings.size);
@@ -38,9 +37,26 @@ function populateFormFromSettings(settings) {
     $shadow.val(settings.shadow);
     $pronounColorMode.val(settings.pronounColorMode);
 
-    // If the font is not a custom one, set the dropdown by its value
-    if (fonts.includes(settings.font)) {
-        $font.val(fonts.indexOf(settings.font));
+    // Built-in fonts are saved as their index in the list, custom fonts as their name
+    const savedFont = settings.font || "0";
+    if (/^\d+$/.test(savedFont) && Number(savedFont) < fonts.indexOf("Custom")) {
+        $font.val(savedFont);
+        $custom_font.val("");
+    } else {
+        $font.val(fonts.indexOf("Custom"));
+        $custom_font.val(savedFont);
+    }
+
+    // Colors are saved as null when their mode isn't in use, so keep the defaults then
+    setPronounColorInput("single", 1, settings.pronounSingleColor1);
+    setPronounColorInput("single", 2, settings.pronounSingleColor2);
+    try {
+        Object.entries(JSON.parse(settings.pronounCustomColors) || {}).forEach(([type, colors]) => {
+            setPronounColorInput(type, 1, colors.color1);
+            setPronounColorInput(type, 2, colors.color2);
+        });
+    } catch (e) {
+        console.warn("Ignoring unreadable custom pronoun colors:", e);
     }
 
     // --- Populate Checkboxes ---
@@ -66,6 +82,15 @@ function populateFormFromSettings(settings) {
 
     // --- Finally, update the entire preview to reflect the new values ---
     initializePreview();
+}
+
+function setPronounColorInput(type, number, color) {
+    const input = document.querySelector(`input[name="pronoun_${type}_color${number}"]`);
+    if (!input || !color) return;
+
+    input.value = color;
+    // Lets the color picker update its swatch
+    input.dispatchEvent(new Event('input', { bubbles: true }));
 }
 
 function fadeOption(event) {
@@ -506,13 +531,18 @@ function smsUpdate(event) {
             addPronounsToPreview();
         }
     } else {
+        // The SMS theme forces paints off, so only undo that when it was on.
+        // Otherwise this would clear the user's own choice every time the page loads.
+        if ($paints.prop("disabled")) {
+            $paints.prop("checked", false);
+        }
+
         $center.prop("disabled", false);
         $paints.prop("disabled", false);
         $colon.prop("disabled", false);
         $invert.prop("disabled", false);
         $stroke.prop("disabled", false);
         $shadow.prop("disabled", false);
-        $paints.prop("checked", false);
         paintsUpdate();
 
         // Enable center option
