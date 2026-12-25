@@ -18,7 +18,7 @@ public class AppSettings
     public GeneralSettings GeneralSettings { get; set; }
     public jChatConfig jChatSettings { get; set; }
 
-    public string UserDataFolder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TransparentTwitchChatWPF");
+    public string UserDataFolder;
 
     private bool _isInitialized = false;
 
@@ -30,26 +30,83 @@ public class AppSettings
     /// Settings schema version. Bump this and add a step to MigrateSettingsSchema when
     /// the meaning of a persisted value changes.
     /// 1 = ChatTypes renumbered for NativeChat (NativeChat = 0, TwitchPopout = 1, KapChat = 2, CustomURL = 3).
+    /// 2 = GeneralSettings.BlockedUsersList and jChatSettings.BlockedUsers hold the same names.
     /// </summary>
-    public const int CurrentSettingsVersion = 1;
+    public const int CurrentSettingsVersion = 2;
 
     public void Init()
     {
         if (_isInitialized) return;
         _isInitialized = true;
 
-        this.Tracker.Configure(this)
-            .Properties<AppSettings>(w => new { w.GeneralSettings, w.jChatSettings })
-            .Id(w => w.GetType().Name, null, false);
+        Load();
 
         Application.Current.Exit += (s, e) => {
             this.Tracker.Persist(this);
             this.Tracker.StopTracking(this);
         };
+    }
+
+    /// <summary>
+    /// Reads the saved settings and upgrades them if an older version wrote them.
+    /// </summary>
+    public void Load()
+    {
+        BackUpUnreadableSettings();
+
+        this.Tracker.Configure(this)
+            .Properties<AppSettings>(w => new { w.GeneralSettings, w.jChatSettings })
+            .Id(w => w.GetType().Name, null, false);
 
         this.Tracker.Track(this);
 
+        FillInMissingValues();
         MigrateSettingsSchema();
+    }
+
+    /// <summary>
+    /// If AppSettings.json can't be read, Jot starts from the defaults and the next save replaces the file.
+    /// Keep a copy, so a damaged file or one bad value doesn't cost someone their whole setup.
+    /// </summary>
+    private void BackUpUnreadableSettings()
+    {
+        string path = Path.Combine(UserDataFolder, "AppSettings.json");
+
+        try
+        {
+            if (!File.Exists(path) || new FileInfo(path).Length == 0) return;
+            if (this.Tracker.Store.GetData("AppSettings").Count > 0) return;
+
+            File.Copy(path, Path.Combine(UserDataFolder, "AppSettings.damaged.json"), overwrite: true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Debug.WriteLine($"Could not back up the unreadable settings file: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Replaces nulls from an incomplete or hand-edited file, which the rest of the app doesn't expect.
+    /// A null hotkey is fine: it means the hotkey was cleared.
+    /// </summary>
+    private void FillInMissingValues()
+    {
+        this.GeneralSettings ??= new GeneralSettings();
+        this.jChatSettings ??= new jChatConfig();
+
+        var general = this.GeneralSettings;
+        general.CustomWindows ??= new StringCollection();
+        general.AllowedUsersList ??= new StringCollection();
+        general.BlockedUsersList ??= new StringCollection();
+        general.Username ??= string.Empty;
+        general.CustomURL ??= string.Empty;
+        general.CustomCSS ??= string.Empty;
+        general.TwitchPopoutCSS ??= string.Empty;
+        general.jChatURL ??= string.Empty;
+        general.FadeTime ??= "120";
+        general.ChatNotificationSound ??= "None";
+        general.SoundClipsFolder ??= "Default";
+        general.DeviceName ??= string.Empty;
     }
 
     /// <summary>
@@ -62,17 +119,23 @@ public class AppSettings
         if (general.SettingsVersion >= CurrentSettingsVersion)
             return;
 
-        // A fresh install has nothing to migrate.
-        // Builds from master before SettingsVersion existed already used the new ChatTypes
-        // numbering; they can be recognized because they recorded an installed NativeChat version.
-        bool usesLegacyChatTypes = _hadExistingSettings && string.IsNullOrEmpty(general.NativeChatVersion);
-
-        if (usesLegacyChatTypes)
+        if (general.SettingsVersion < 1)
         {
-            int oldChatType = general.ChatType;
-            general.ChatType = MapLegacyChatType(oldChatType);
-            Debug.WriteLine($"Migrated ChatType {oldChatType} -> {general.ChatType}");
+            // A fresh install has nothing to migrate.
+            // Builds from master before SettingsVersion existed already used the new ChatTypes
+            // numbering; they can be recognized because they recorded an installed NativeChat version.
+            bool usesLegacyChatTypes = _hadExistingSettings && string.IsNullOrEmpty(general.NativeChatVersion);
+
+            if (usesLegacyChatTypes)
+            {
+                int oldChatType = general.ChatType;
+                general.ChatType = MapLegacyChatType(oldChatType);
+                Debug.WriteLine($"Migrated ChatType {oldChatType} -> {general.ChatType}");
+            }
         }
+
+        if (general.SettingsVersion < 2)
+            SetBlockedPeople(GetBlockedPeople());
 
         general.SettingsVersion = CurrentSettingsVersion;
         this.Persist();
@@ -95,35 +158,52 @@ public class AppSettings
         };
     }
 
-    public AppSettings()
+    /// <summary>
+    /// Everyone blocked in either list, without repeats. GeneralSettings.BlockedUsersList and
+    /// jChatSettings.BlockedUsers used to be edited separately, and an older version can still change just one.
+    /// </summary>
+    public List<string> GetBlockedPeople()
     {
-        if (AppInfo.IsPortable)
-        {
-            UserDataFolder = Path.Combine(AppContext.BaseDirectory, "settings");
-            Tracker = new Tracker(new JsonFileStore(UserDataFolder));
-            this.GeneralSettings = new GeneralSettings();
-            this.jChatSettings = new jChatConfig();
-        }
-        else
-        {
-            Tracker = new Tracker(new JsonFileStore(UserDataFolder));
-            // Attempt to migrate settings from the old format.
-            var migratedSettings = SettingsMigrator.AttemptMigration(this.Tracker);
+        return this.GeneralSettings.BlockedUsersList.Cast<string>()
+            .Append(this.jChatSettings.BlockedUsers)
+            .SelectMany(names => (names ?? string.Empty).Split(','))
+            .Select(name => name.Trim())
+            .Where(name => name.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
 
-            if (migratedSettings != null)
-            {
-                Debug.WriteLine("Migrate GeneralSettings");
-                // If migration was successful, use the migrated settings object.
-                this.GeneralSettings = migratedSettings;
-            }
-            else
-            {
-                // Defaults are within the class constructor now
-                this.GeneralSettings = new GeneralSettings();
-            }
+    /// <summary>
+    /// Writes the blocked people to both places, so every chat type and older versions of the app see all of them.
+    /// </summary>
+    public void SetBlockedPeople(IEnumerable<string> names)
+    {
+        var list = new StringCollection();
+        foreach (string name in names)
+            list.Add(name);
 
-            this.jChatSettings = new jChatConfig();
-        }
+        this.GeneralSettings.BlockedUsersList = list;
+        // NativeChat compares these with Twitch login names, which are lowercase.
+        this.jChatSettings.BlockedUsers = string.Join(",", list.Cast<string>()).ToLowerInvariant();
+    }
+
+    public AppSettings()
+        : this(AppInfo.IsPortable
+                  ? Path.Combine(AppContext.BaseDirectory, "settings")
+                  : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TransparentTwitchChatWPF"),
+              importOldFormat: !AppInfo.IsPortable)
+    {
+    }
+
+    public AppSettings(string userDataFolder, bool importOldFormat)
+    {
+        UserDataFolder = userDataFolder;
+        Tracker = new Tracker(new JsonFileStore(UserDataFolder));
+
+        // Attempt to migrate settings from the old format.
+        this.GeneralSettings = (importOldFormat ? SettingsMigrator.AttemptMigration(this.Tracker) : null)
+            ?? new GeneralSettings();
+        this.jChatSettings = new jChatConfig();
 
         // Checked here because UserDataFolder differs for portable installs.
         _hadExistingSettings =
