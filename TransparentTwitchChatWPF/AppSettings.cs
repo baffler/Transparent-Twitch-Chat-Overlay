@@ -204,7 +204,8 @@ public class AppSettings
     {
         string css = string.Empty;
 
-        // If the user has provided their own manual CSS, we can prepend/append to it
+        // GeneralSettings.CustomCSS is left out on purpose. It's written for Custom URL pages or KapChat,
+        // and the NativeChat settings have no way to see or change it.
 
         // 1. Default Highlight
         Color c = this.GeneralSettings.ChatHighlightColor;
@@ -250,12 +251,6 @@ public class AppSettings
             border-radius: 4px;
         }
         """;
-
-        // Append any user-defined custom CSS at the very end
-        if (!string.IsNullOrEmpty(this.GeneralSettings.CustomCSS))
-        {
-            css += "\n" + this.GeneralSettings.CustomCSS;
-        }
 
         return css;
     }
