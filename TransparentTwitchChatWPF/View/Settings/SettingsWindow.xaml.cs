@@ -91,13 +91,13 @@ public partial class SettingsWindow : Window
     private void ShowTwitchConnectionPage()
     {
         //SettingsContentControl.Content = _connectionSettingsPage;
-        lvSettings.SelectedIndex = 2;
+        lvSettings.SelectedItem = listItemConnections;
     }
 
     private void ShowAppearancePage()
     {
         //SettingsContentControl.Content = _appearanceSettingsPage;
-        lvSettings.SelectedIndex = 1;
+        lvSettings.SelectedItem = listItemAppearance;
     }
 
     private void ListView_SelectionChanged(object sender, SelectionChangedEventArgs e)

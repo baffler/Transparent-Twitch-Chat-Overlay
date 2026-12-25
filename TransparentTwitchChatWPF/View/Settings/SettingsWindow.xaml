@@ -42,7 +42,7 @@
                         <TextBlock Text="General" VerticalAlignment="Center" />
                     </StackPanel>
                 </ListViewItem>
-                <ListViewItem>
+                <ListViewItem Name="listItemConnections">
                     <StackPanel Orientation="Horizontal">
                         <TextBlock Text="Connections" VerticalAlignment="Center" />
                     </StackPanel>
