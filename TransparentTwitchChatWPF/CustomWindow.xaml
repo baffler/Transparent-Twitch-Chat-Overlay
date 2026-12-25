@@ -93,8 +93,6 @@
                                     <MenuItem Header="Set Display Name" 
                                               Click="MenuItem_SetDisplayName" />
                                     <MenuItem Header="Copy URL" Click="MenuItem_CopyUrl" />
-                                    <Separator />
-                                    <MenuItem Header="Migrate Settings" Click="MenuItem_MigrateSettings" />
                                 </MenuItem>
                                 <MenuItem Header="Edit Custom CSS" Click="MenuItem_EditCSSClick">
                                     <MenuItem.Icon>

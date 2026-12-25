@@ -1,7 +1,6 @@
 ﻿using Jot;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
-using Newtonsoft.Json;
 using System.Diagnostics;
 using System.Security.Policy;
 using System.Windows;
@@ -12,9 +11,7 @@ using TransparentTwitchChatWPF.Utils;
 using TransparentTwitchChatWPF.View.Settings;
 using Application = System.Windows.Application;
 using Brushes = System.Windows.Media.Brushes;
-using File = System.IO.File;
 using MessageBox = System.Windows.MessageBox;
-using Path = System.IO.Path;
 using Point = System.Windows.Point;
 
 namespace TransparentTwitchChatWPF
@@ -622,15 +619,6 @@ namespace TransparentTwitchChatWPF
             App.IsShuttingDown = true;
             Application.Current.Shutdown();
         }
-
-        private void MenuItem_MigrateSettings(object sender, RoutedEventArgs e)
-        {
-            if (MessageBox.Show("This will migrate settings from an older version. It will overwrite the current settings for this window.", "Migrate Settings", MessageBoxButton.OKCancel, MessageBoxImage.Information)
-               == MessageBoxResult.OK)
-            {
-                MigrateSettings();
-            }
-        }
         #endregion
 
         #region Window Events
@@ -715,123 +703,7 @@ namespace TransparentTwitchChatWPF
                 this.InteractableIcon.Visibility = Visibility.Collapsed;
             }
         }
-        private void MigrateSettings()
-        {
-            var startInfo = new ProcessStartInfo
-            {
-                FileName = Path.Combine(AppContext.BaseDirectory, "LegacyHasher.exe"),
-                UseShellExecute = false,
-                RedirectStandardInput = true,
-                RedirectStandardOutput = true,
-                CreateNoWindow = true
-            };
-
-            string DataFolder = (App.Settings.Tracker.Store as Jot.Storage.JsonFileStore).FolderPath;
-
-            using (var process = Process.Start(startInfo))
-            {
-                // Send the single URL to the legacy hasher
-                process.StandardInput.WriteLine(this.Url);
-                process.StandardInput.Close(); // Signal that we're done writing
-
-                // Read the single line of output, which is the old hash code
-                string oldHashCode = process.StandardOutput.ReadToEnd().Trim();
-                process.WaitForExit();
-
-                if (!string.IsNullOrEmpty(oldHashCode))
-                {
-                    // Construct the old and new filenames
-                    string oldFileName = $"CustomWindow_{oldHashCode}.json";
-                    string oldFileNameMigrated = $"CustomWindow_{oldHashCode}.json.migrated";
-                    string newFileName = $"{this.HashCode}.json";
-
-                    // Construct the full paths
-                    string oldSettingsPath = Path.Combine(DataFolder, oldFileName);
-                    string oldSettingsMigratedPath = Path.Combine(DataFolder, oldFileNameMigrated);
-                    string newSettingsPath = Path.Combine(DataFolder, newFileName);
-
-                    if (File.Exists(oldSettingsPath))
-                    {
-                        try
-                        {
-                            string json = File.ReadAllText(oldSettingsPath);
-
-                            // Deserialize into a list of the generic properties
-                            var oldProperties = JsonConvert.DeserializeObject<List<OldSettingProperty>>(json);
-
-                            if (oldProperties != null)
-                            {
-                                // Helper function to find a value by name and convert it
-                                T GetValue<T>(string name)
-                                {
-                                    var prop = oldProperties.FirstOrDefault(p => p.Name == name);
-                                    // Check if the property was found and its value is not null
-                                    if (prop != null && prop.Value != null)
-                                    {
-                                        // Use Convert for safe type conversion from object
-                                        return (T)Convert.ChangeType(prop.Value, typeof(T));
-                                    }
-                                    return default(T); // Return the default value (0, null, etc.) if not found
-                                }
-
-                                // Manually assign each value from the parsed list
-                                this.Height = GetValue<double>("Height");
-                                this.Width = GetValue<double>("Width");
-                                this.Top = GetValue<double>("Top");
-                                this.Left = GetValue<double>("Left");
-                                this.ZoomLevel = GetValue<double>("ZoomLevel");
-                                this.customCSS = GetValue<string>("customCSS");
-                                this.customJS = GetValue<string>("customJS");
-
-                                // Handle the WindowState enum separately
-                                var windowStateProp = oldProperties.FirstOrDefault(p => p.Name == "WindowState");
-                                if (windowStateProp != null && windowStateProp.Value != null)
-                                {
-                                    // First, convert the object (containing an Int64) to an int.
-                                    int stateValue = Convert.ToInt32(windowStateProp.Value);
-                                    // Then, cast the int to the WindowState enum.
-                                    this.WindowState = (System.Windows.WindowState)stateValue;
-                                }
-
-                                this.Persist(); // Save the migrated settings
-
-                                // Rename the old file to indicate it has been migrated
-                                File.Move(oldSettingsPath, oldSettingsPath + ".migrated");
-                                // Show a success message to the user
-                                MessageBox.Show("Settings migrated successfully!", "Success", MessageBoxButton.OK, MessageBoxImage.Information);
-                            }
-                            else
-                            {
-                                MessageBox.Show("Old settings file was empty or invalid.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            // Show an error message if the migration fails
-                            MessageBox.Show($"Failed to migrate settings: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                        }
-                    }
-                    else if (File.Exists(oldSettingsMigratedPath))
-                    {
-                        // Show a warning message if already migrated
-                        MessageBox.Show($"Already migrated settings. File = '{oldFileNameMigrated}'", "Already migrated", MessageBoxButton.OK, MessageBoxImage.Warning);
-                    }
-                    else
-                    {
-                        // Show an error message if the old file wasn't found
-                        MessageBox.Show("Could not find the old settings file to migrate.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
-                }
-            }
-        }
         #endregion
 
-    }
-
-    // Class for serializing/deserializing older settings for migration
-    public class OldSettingProperty
-    {
-        public string Name { get; set; }
-        public object Value { get; set; }
     }
 }
