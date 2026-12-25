@@ -2,7 +2,7 @@
 
 	<!-- main property group -->
 	<PropertyGroup>
-		<TargetFramework>net8.0-windows</TargetFramework>
+		<TargetFramework>net10.0-windows</TargetFramework>
 		<OutputType>WinExe</OutputType>
 		<StartupObject>TransparentTwitchChatWPF.App</StartupObject>
 		<UseWPF>true</UseWPF>
@@ -14,6 +14,9 @@
 		<SelfContained>true</SelfContained>
 		<RuntimeIdentifier>win-x64</RuntimeIdentifier>
 		<IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+		<!-- Off, as it was on .NET 8. .NET 9+ turns it on, and then some third-party Explorer extensions
+		     crash the app when a file or folder picker opens: https://github.com/dotnet/wpf/issues/10305 -->
+		<CETCompat>false</CETCompat>
 	</PropertyGroup>
 
 	<!-- property group for a specific build configuration -->
@@ -28,17 +31,12 @@
 		<PackageReference Include="Extended.Wpf.Toolkit" Version="4.7.25104.5739" />
 		<PackageReference Include="Hardcodet.NotifyIcon.Wpf" Version="2.0.1" />
 		<PackageReference Include="Jot" Version="2.1.17" />
-		<PackageReference Include="Microsoft.CSharp" Version="4.7.0" />
-		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="9.0.6" />
-		<PackageReference Include="Microsoft.Extensions.Hosting" Version="9.0.6" />
+		<PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
+		<PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.16" />
 		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3351.48" />
 		<PackageReference Include="ModernWpfUI" Version="0.9.6" />
 		<PackageReference Include="NAudio" Version="2.2.1" />
 		<PackageReference Include="NHotkey.Wpf" Version="3.0.0" />
-		<PackageReference Include="System.Configuration.ConfigurationManager" Version="9.0.6" />
-		<PackageReference Include="System.Private.Uri" Version="4.3.2" />
-		<PackageReference Include="System.Text.Json" Version="9.0.6" />
-		<PackageReference Include="System.Text.RegularExpressions" Version="4.3.1" />
 		<PackageReference Include="TwitchLib.Api" Version="3.10.0-preview-e47ba7f" />
 		<PackageReference Include="TwitchLib.EventSub.Core" Version="3.0.0-preview.58.b20c9f1" />
 		<PackageReference Include="TwitchLib.EventSub.Websockets" Version="0.7.0-preview.70.cd91499" />
