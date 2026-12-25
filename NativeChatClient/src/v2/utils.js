@@ -58,6 +58,14 @@ function ClearChatProblem() {
     $("#chat_problem").remove();
 }
 
+// Adds a notice to the chat lines, for problems that chat keeps working with.
+function ShowChatNotice(title, details) {
+    const $notice = $('<div class="chat_line native-chat-api-notice"></div>');
+    $('<div class="native-chat-api-notice-title"></div>').text(title).appendTo($notice);
+    $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($notice);
+    Chat.info.lines.push($notice.wrap("<div>").parent().html());
+}
+
 let hasShownTwitchApiAuthNotice = false;
 
 function ShowTwitchApiAuthNotice(reason) {
@@ -77,10 +85,7 @@ function ShowTwitchApiAuthNotice(reason) {
     }
 
     if (window.Chat && Chat.info && Array.isArray(Chat.info.lines)) {
-        const $notice = $('<div class="chat_line native-chat-api-notice"></div>');
-        $('<div class="native-chat-api-notice-title"></div>').text(headline).appendTo($notice);
-        $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($notice);
-        Chat.info.lines.push($notice.wrap("<div>").parent().html());
+        ShowChatNotice(headline, details);
     }
 }
 

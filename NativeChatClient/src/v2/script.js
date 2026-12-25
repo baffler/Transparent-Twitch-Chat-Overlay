@@ -210,7 +210,13 @@ Chat = {
         this.info.blockedUsers = cfg.blockedUsers.split(',');
     }
     if (cfg.regex) {
-        this.info.regex = new RegExp(cfg.regex);
+        try {
+            this.info.regex = new RegExp(cfg.regex);
+        } catch (e) {
+            console.warn("NativeChat: The blocked words pattern isn't valid.");
+            // A bad pattern shouldn't stop chat from starting, but say that nothing is being hidden.
+            ShowChatNotice("Blocked words aren't working", "They can't be used the way they're written. Correct them in Settings > Filters.");
+        }
     }
     if (cfg.pronounCustomColors && typeof cfg.pronounCustomColors === 'string') {
         try {
