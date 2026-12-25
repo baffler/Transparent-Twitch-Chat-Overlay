@@ -51,6 +51,7 @@ public class SettingsDraft : INotifyPropertyChanged
 
     private ChatTypes _chatType;
     private string _editedChannel;
+    private string _customUrl;
     private bool? _editedHideBots;
     private int _kapChatTheme;
     private bool _fadeChat;
@@ -80,7 +81,7 @@ public class SettingsDraft : INotifyPropertyChanged
         _chatType = Enum.IsDefined(typeof(ChatTypes), general.ChatType) ? (ChatTypes)general.ChatType : ChatTypes.NativeChat;
         _savedUsername = general.Username ?? string.Empty;
         _savedNativeChatChannel = nativeChat.Channel ?? string.Empty;
-        CustomUrl = general.CustomURL ?? string.Empty;
+        _customUrl = general.CustomURL ?? string.Empty;
         ShowRedemptions = general.RedemptionsEnabled;
         BetterTtv = general.BetterTtv;
         BetterTtvEmoteMenu = general.BetterTtv_AdvEmoteMenu;
@@ -151,8 +152,18 @@ public class SettingsDraft : INotifyPropertyChanged
     public bool IsKapChat => ChatType == ChatTypes.KapChat;
     public bool HasChannel => !IsCustomUrl;
     public bool HasTwitchAccount => IsNativeChat || IsKapChat;
-    public bool HasFilters => IsNativeChat || IsKapChat;
-    public bool HasNoFilters => !HasFilters;
+    public bool HasWordFilters => !IsKapChat;
+
+    /// <summary>The app only displays these pages. It can't filter their messages or play a sound for them.</summary>
+    public bool IsOutsidePage => IsTwitchPopout || IsCustomUrl;
+
+    public string ChatTypeNote => ChatType switch
+    {
+        ChatTypes.TwitchPopout => "Twitch's own chat page, with the extensions you pick below.",
+        ChatTypes.CustomURL => "Any web page, for example a chat page from another service.",
+        ChatTypes.KapChat => "The old chat page from nightdev.com. NativeChat replaces it and gets the updates.",
+        _ => "The chat that comes with the app. Shows BetterTTV, 7TV and FrankerFaceZ emotes."
+    };
 
     /// <summary>
     /// NativeChat and the other chat types each save a channel, and older versions could leave them different.
@@ -176,7 +187,21 @@ public class SettingsDraft : INotifyPropertyChanged
         }
     }
 
-    public string CustomUrl { get; set; }
+    public string CustomUrl
+    {
+        get => _customUrl;
+        set
+        {
+            Set(ref _customUrl, value);
+            Changed(nameof(CustomUrlProblem));
+        }
+    }
+
+    public string CustomUrlProblem =>
+        CustomUrl.Trim().Length == 0 || Uri.TryCreate(CustomUrl.Trim(), UriKind.Absolute, out _)
+            ? null
+            : "This isn't a full address. It usually starts with https://";
+
     public bool ShowRedemptions { get; set; }
     public bool BetterTtv { get; set; }
     public bool BetterTtvEmoteMenu { get; set; }
