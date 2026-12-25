@@ -39,7 +39,10 @@ public partial class ChatSettingsPage : UserControl
         this.comboChatSound2.SelectedIndex = this.comboChatSound.SelectedIndex;
 
         this.tbUsername.Text = App.Settings.GeneralSettings.Username;
-        this.tb_nativeChatUsername.Text = App.Settings.jChatSettings.Channel;
+        // NativeChat uses Username until it has a channel of its own (see NativeChatProvider)
+        this.tb_nativeChatUsername.Text = string.IsNullOrEmpty(App.Settings.jChatSettings.Channel)
+            ? App.Settings.GeneralSettings.Username
+            : App.Settings.jChatSettings.Channel;
         this.tbUsername2.Text = App.Settings.GeneralSettings.Username;
         this.tbTwitchPopoutUsername.Text = App.Settings.GeneralSettings.Username;
         this.cbRedemptions.IsChecked = App.Settings.GeneralSettings.RedemptionsEnabled;
@@ -62,6 +65,13 @@ public partial class ChatSettingsPage : UserControl
         this.cbBetterTtv_AdvMenu.IsChecked = App.Settings.GeneralSettings.BetterTtv_AdvEmoteMenu;
         this.cbFfz.IsChecked = App.Settings.GeneralSettings.FrankerFaceZ;
 
+        // Custom URL and KapChat settings.
+        // These are loaded for every chat type, because the user can switch type in this window
+        // and Save then writes the boxes back.
+        LoadCustomUrlSettings();
+        this.tbCSS.Text = string.IsNullOrEmpty(App.Settings.GeneralSettings.CustomCSS)
+            ? CustomCSS_Defaults.NoneTheme_CustomCSS
+            : App.Settings.GeneralSettings.CustomCSS;
 
         if (Enum.IsDefined(typeof(ChatTypes), App.Settings.GeneralSettings.ChatType))
         {
@@ -73,9 +83,6 @@ public partial class ChatSettingsPage : UserControl
                 this.twitchPopoutChat.Visibility = Visibility.Hidden;
                 this.customURLGrid.Visibility = Visibility.Visible;
                 this.jChatGrid.Visibility = Visibility.Hidden;
-
-                this.tbURL.Text = App.Settings.GeneralSettings.CustomURL;
-                this.tbCSS2.Text = App.Settings.GeneralSettings.CustomCSS;
             }
             else if (chatType == ChatTypes.TwitchPopout)
             {
@@ -90,17 +97,6 @@ public partial class ChatSettingsPage : UserControl
                 this.twitchPopoutChat.Visibility = Visibility.Hidden;
                 this.customURLGrid.Visibility = Visibility.Hidden;
                 this.jChatGrid.Visibility = Visibility.Hidden;
-
-                this.tbURL.Text = string.Empty;
-
-                if (string.IsNullOrEmpty(App.Settings.GeneralSettings.CustomCSS))
-                {
-                    this.tbCSS.Text = CustomCSS_Defaults.NoneTheme_CustomCSS;
-                }
-                else
-                {
-                    this.tbCSS.Text = App.Settings.GeneralSettings.CustomCSS;
-                }
             }
             else if (chatType == ChatTypes.KapChat)
             {
@@ -108,8 +104,6 @@ public partial class ChatSettingsPage : UserControl
                 this.twitchPopoutChat.Visibility = Visibility.Hidden;
                 this.customURLGrid.Visibility = Visibility.Hidden;
                 this.jChatGrid.Visibility = Visibility.Visible;
-
-                this.tbURL.Text = string.Empty;
             }
         }
     }
@@ -484,6 +478,21 @@ public partial class ChatSettingsPage : UserControl
             ? CustomCSS_Defaults.TwitchPopoutChat
             : App.Settings.GeneralSettings.TwitchPopoutCSS;
         tbPopoutCSS.IsReadOnly = false;
+    }
+
+    private void LoadCustomUrlSettings()
+    {
+        var settings = App.Settings.GeneralSettings;
+        this.tbURL.Text = settings.CustomURL;
+
+        // Leave the starter CSS from the XAML in place if Custom URL was never set up.
+        // Otherwise empty CSS is the user's own choice.
+        bool neverSetUp = settings.ChatType != (int)ChatTypes.CustomURL
+            && string.IsNullOrEmpty(settings.CustomURL)
+            && string.IsNullOrEmpty(settings.CustomCSS);
+
+        if (!neverSetUp)
+            this.tbCSS2.Text = settings.CustomCSS;
     }
 
     private void LoadTwitchPopoutCssSettings()
