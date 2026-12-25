@@ -68,7 +68,7 @@ function ShowTwitchApiAuthNotice(reason) {
     hasShownTwitchApiAuthNotice = true;
 
     const headline = "Twitch features limited";
-    const details = "Chat still works. Connect or refresh Twitch in Settings > Connections to restore badges, colors, bits, and Twitch API features.";
+    const details = "Chat still works. Connect or refresh Twitch in Settings > Chat to restore badges, colors, bits, and Twitch API features.";
 
     console.warn("NativeChat: " + details, reason || "");
 

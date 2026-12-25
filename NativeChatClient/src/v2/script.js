@@ -103,7 +103,7 @@ function notifyNativeChatReady() {
 
     setTimeout(() => {
       if (!hasStartedNativeChat) {
-        ShowChatProblem("settings", "Chat didn't get its settings", "Restart the app. If that doesn't help, use Restore Default Chat Files in Settings > Chat.");
+        ShowChatProblem("settings", "Chat didn't get its settings", "Restart the app. If that doesn't help, use Restore chat files in Settings > App.");
       }
     }, 10000);
   }
