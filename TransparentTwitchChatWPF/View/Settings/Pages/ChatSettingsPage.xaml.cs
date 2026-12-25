@@ -43,13 +43,11 @@ public partial class ChatSettingsPage : UserControl
         this.tb_nativeChatUsername.Text = string.IsNullOrEmpty(App.Settings.jChatSettings.Channel)
             ? App.Settings.GeneralSettings.Username
             : App.Settings.jChatSettings.Channel;
-        this.tbUsername2.Text = App.Settings.GeneralSettings.Username;
         this.tbTwitchPopoutUsername.Text = App.Settings.GeneralSettings.Username;
         this.cbRedemptions.IsChecked = App.Settings.GeneralSettings.RedemptionsEnabled;
         this.cbRedemptions2.IsChecked = App.Settings.GeneralSettings.RedemptionsEnabled;
         this.btGetChannelID.IsEnabled = App.Settings.GeneralSettings.RedemptionsEnabled;
         this.btGetChannelID2.IsEnabled = App.Settings.GeneralSettings.RedemptionsEnabled;
-        this.tbUsername2.IsEnabled = App.Settings.GeneralSettings.RedemptionsEnabled;
         this.cbFade.IsChecked = App.Settings.GeneralSettings.FadeChat;
         this.tbFadeTime.Text = App.Settings.GeneralSettings.FadeTime;
         this.tbFadeTime.IsEnabled = App.Settings.GeneralSettings.FadeChat;
@@ -172,8 +170,6 @@ public partial class ChatSettingsPage : UserControl
                 App.Settings.jChatSettings.Channel = this.tb_nativeChatUsername.Text;
                 App.Settings.GeneralSettings.jChatURL = string.Empty;
                 App.Settings.GeneralSettings.RedemptionsEnabled = this.cbRedemptions2.IsChecked ?? false;
-                if (App.Settings.GeneralSettings.RedemptionsEnabled)
-                    App.Settings.GeneralSettings.Username = this.tbUsername2.Text;
                 App.Settings.GeneralSettings.ChatNotificationSound = this.comboChatSound2.SelectedValue.ToString();
             }
         }
