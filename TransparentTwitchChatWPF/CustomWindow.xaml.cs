@@ -39,6 +39,8 @@ namespace TransparentTwitchChatWPF
         private WebView2 webView;
         private bool hasWebView2Runtime = false;
         private bool webViewProcessFailed = false;
+        private bool _webViewReady = false;
+        private bool _isClosed = false;
 
         // Tracked properties
         public string Url { get; set; }
@@ -153,6 +155,13 @@ namespace TransparentTwitchChatWPF
 
             // Initialize and subscribe to events.
             await webView.EnsureCoreWebView2Async(cwv2Environment);
+
+            if (_isClosed)
+            {
+                webView.Dispose();
+                return;
+            }
+            _webViewReady = true;
 
             //webView.CoreWebView2InitializationCompleted += webView_CoreWebView2InitializationCompleted;
             webView.NavigationCompleted += webView_NavigationCompleted;
@@ -605,6 +614,7 @@ namespace TransparentTwitchChatWPF
         {
             TextEditorWindow textEditorWindow = new TextEditorWindow(TextEditorType.CSS, this.customCSS);
             textEditorWindow.TextEdited += TextEditorWindow_TextEdited;
+            this.Closed += (s, args) => textEditorWindow.Close(); // Saving in it would bring back a removed widget's file
             textEditorWindow.Show();
         }
 
@@ -657,6 +667,17 @@ namespace TransparentTwitchChatWPF
             {
                 e.Cancel = true;
             }
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            base.OnClosed(e);
+            _isClosed = true;
+
+            // Without this the page keeps running after its window is gone, and a removed alert would still play its sounds.
+            // Done a bit later, because the browser itself can be what's closing the window.
+            if (_webViewReady && !App.IsShuttingDown)
+                Dispatcher.BeginInvoke(() => webView.Dispose());
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
