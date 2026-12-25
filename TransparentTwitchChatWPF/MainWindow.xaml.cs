@@ -133,6 +133,7 @@ using System.Windows.Threading;
 using TransparentTwitchChatWPF.ChatProviders;
 using TransparentTwitchChatWPF.Twitch;
 using TransparentTwitchChatWPF.Utils;
+using TransparentTwitchChatWPF.View.Settings;
 using TransparentTwitchChatWPF.View;
 using Velopack;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.Window;
@@ -169,6 +170,9 @@ public partial class MainWindow : Window, BrowserWindow
     List<BrowserWindow> windows = new List<BrowserWindow>();
     private Chat _currentChat;
     private Button _closeButton;
+
+    // Set while the settings window is open.
+    private SettingsDialog _settingsDialog;
 
     private bool _isShowingRepairPrompt = false;
 
@@ -1277,67 +1281,86 @@ public partial class MainWindow : Window, BrowserWindow
             return;
         }
 
-        // Disable hotkeys while settings window is open
-        HotkeyManager.Current.IsEnabled = false;
-
-        var settingsWindow = _serviceProvider.GetRequiredService<SettingsWindow>();
-
-        settingsWindow.CreateWidgetRequested += (window) => {
-            CreateNewWindowDialog(window);
-        };
-
-        settingsWindow.CheckForUpdateRequested += () => {
-            _ = CheckForUpdateAsync(notifyIfNoUpdate: true, settingsWindow);
-        };
-
-        settingsWindow.RestoreNativeChatDefaultsRequested += RestoreNativeChatFiles;
-
-        // Settings were saved
-        if (settingsWindow.ShowDialog() == true)
+        // The tray icon and the jump list can ask for the window again while it's open.
+        if (_settingsDialog != null)
         {
-            if (Enum.IsDefined(typeof(ChatTypes), App.Settings.GeneralSettings.ChatType))
-            {
-                var chatType = (ChatTypes)App.Settings.GeneralSettings.ChatType;
-
-                SetupChatProvider();
-
-                /*
-                if (!App.Settings.GeneralSettings.RedemptionsEnabled)
-                                _twitchService.DisableEventSub(); 
-                if (App.Settings.GeneralSettings.ChatNotificationSound.ToLower() == "none")
-                    this.jsCallbackFunctions.MediaFile = string.Empty;
-                else
-                {
-                    string file = Path.Combine(GetSoundClipsFolder(), App.Settings.GeneralSettings.ChatNotificationSound);
-                    if (File.Exists(file))
-                    {
-                        this.jsCallbackFunctions.OnAudioDeviceChanged();
-                        this.jsCallbackFunctions.MediaFile = file;
-                    }
-                    else
-                    {
-                        this.jsCallbackFunctions.MediaFile = string.Empty;
-                    }
-                }*/
-            }
-
-            this.taskbarControl.Visibility = Visibility.Visible;
-            this.ShowInTaskbar = !App.Settings.GeneralSettings.HideTaskbarIcon;
-
-            if (!this._hiddenBorders)
-            {
-                this.webView.Focusable = true;
-                if (App.Settings.GeneralSettings.AllowInteraction)
-                    SetInteractable(true);
-            }
-
-            SetupOrReplaceHotkeys();
-            HotkeyManager.Current.IsEnabled = true;
+            if (_settingsDialog.WindowState == WindowState.Minimized)
+                _settingsDialog.WindowState = WindowState.Normal;
+            _settingsDialog.Activate();
+            return;
         }
-        else // Cancel changes and revert settings back
+
+        bool saved;
+        bool hadRedemptions = App.Settings.GeneralSettings.RedemptionsEnabled;
+
+        // Windows doesn't pass registered hotkeys on, so the settings window couldn't see them being pressed.
+        HotkeyManager.Current.Remove("ToggleBorders");
+        HotkeyManager.Current.Remove("ToggleInteraction");
+        HotkeyManager.Current.Remove("BringToTopTimer");
+
+        try
         {
-            App.Settings.RevertChanges();
-            HotkeyManager.Current.IsEnabled = true;
+            _settingsDialog = _serviceProvider.GetRequiredService<SettingsDialog>();
+            _settingsDialog.Actions.CheckForUpdates = owner => CheckForUpdateAsync(notifyIfNoUpdate: true, owner);
+            _settingsDialog.Actions.RestoreChatFiles = RestoreNativeChatFiles;
+            _settingsDialog.Actions.OpenSettingsFolder = OpenSettingsFolder;
+            _settingsDialog.Actions.CreateWidget = CreateNewWindowDialog;
+            _settingsDialog.Actions.FindPatternProblem = FindPatternProblemAsync;
+            saved = _settingsDialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _settingsDialog = null;
+            SetupOrReplaceHotkeys();
+        }
+
+        if (saved)
+            ApplySavedSettings(hadRedemptions);
+    }
+
+    private void ApplySavedSettings(bool hadRedemptions)
+    {
+        GeneralSettings settings = App.Settings.GeneralSettings;
+
+        // If redemptions were just turned on, they start once the chat has loaded.
+        if (hadRedemptions && !settings.RedemptionsEnabled)
+            _twitchService.DisableEventSub();
+
+        // This also applies the zoom.
+        SetupChatProvider();
+
+        this.jsCallbackFunctions.OnAudioDeviceChanged();
+        LoadNotificationSound();
+
+        this.cOpacity = settings.OpacityLevel;
+        SetBackgroundOpacity(this.cOpacity);
+
+        this.taskbarControl.Visibility = Visibility.Visible;
+        this.ShowInTaskbar = !settings.HideTaskbarIcon;
+
+        if (!this._hiddenBorders)
+        {
+            this.webView.Focusable = true;
+            if (settings.AllowInteraction)
+                SetInteractable(true);
+        }
+    }
+
+    /// <summary>
+    /// Returns why the browser doesn't accept a regular expression, an empty text if it does, or null if it can't be asked.
+    /// </summary>
+    private async Task<string> FindPatternProblemAsync(string pattern)
+    {
+        try
+        {
+            string result = await webView.CoreWebView2.ExecuteScriptAsync(
+                $"(() => {{ try {{ new RegExp({JsonSerializer.Serialize(pattern)}); return ''; }} catch (e) {{ return e.message; }} }})()");
+            return JsonSerializer.Deserialize<string>(result);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Could not check the pattern: {ex.Message}");
+            return null;
         }
     }
 
@@ -1518,14 +1541,10 @@ public partial class MainWindow : Window, BrowserWindow
             App.Settings.GeneralSettings.ZoomLevel = 1;
 
         webView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
-        SetBackgroundOpacity(App.Settings.GeneralSettings.OpacityLevel);
+        this.cOpacity = App.Settings.GeneralSettings.OpacityLevel;
+        SetBackgroundOpacity(this.cOpacity);
 
-        // Setup Notification Sound
-        if (App.Settings.GeneralSettings.ChatNotificationSound.ToLower() != "none")
-        {
-            string file = Path.Combine(GetSoundClipsFolder(), App.Settings.GeneralSettings.ChatNotificationSound);
-            this.jsCallbackFunctions.MediaFile = File.Exists(file) ? file : string.Empty;
-        }
+        LoadNotificationSound();
 
         // Open any custom windows
         if (App.Settings.GeneralSettings.CustomWindows != null)
@@ -1540,6 +1559,14 @@ public partial class MainWindow : Window, BrowserWindow
         {
             App.Settings.GeneralSettings.jChatURL = string.Empty;
         }
+    }
+
+    private void LoadNotificationSound()
+    {
+        string sound = App.Settings.GeneralSettings.ChatNotificationSound;
+        string file = Path.Combine(GetSoundClipsFolder(), sound);
+        bool isOn = !sound.Equals("none", StringComparison.OrdinalIgnoreCase) && File.Exists(file);
+        this.jsCallbackFunctions.MediaFile = isOn ? file : string.Empty;
     }
 
     private void SetupChatProvider()

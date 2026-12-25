@@ -104,6 +104,10 @@ namespace TransparentTwitchChatWPF
 
                         // Main settings window
                         services.AddTransient<SettingsWindow>();
+
+                        // New settings window
+                        services.AddSingleton<TwitchAccount>();
+                        services.AddTransient<SettingsDialog>();
                     })
                     .ConfigureLogging(logging =>
                     {

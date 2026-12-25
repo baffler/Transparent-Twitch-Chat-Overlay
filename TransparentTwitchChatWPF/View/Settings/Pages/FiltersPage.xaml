@@ -1,0 +1,80 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.Settings.FiltersPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TransparentTwitchChatWPF.View.Settings"
+             xmlns:ttco="clr-namespace:TransparentTwitchChatWPF"
+             xmlns:ui="http://schemas.modernwpf.com/2019"
+             xmlns:xctk="http://schemas.xceed.com/wpf/xaml/toolkit">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style TargetType="xctk:ColorPicker">
+                <Setter Property="Width" Value="64" />
+                <Setter Property="Height" Value="30" />
+                <Setter Property="ShowStandardColors" Value="False" />
+                <Setter Property="AvailableColorsSortingMode" Value="HueSaturationBrightness" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,0,24,16">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageNote}" Visibility="{Binding IsOutsidePage, Converter={StaticResource ShowIf}}"
+                       Text="These only work with NativeChat and KapChat. The chat type you picked shows every message." />
+
+            <local:SettingRow Label="Messages to show" Note="My list is a list of people you pick. It appears here when you choose an option that uses it.">
+                <ComboBox Width="260" SelectedValuePath="Tag" SelectedValue="{Binding WhoToShow}">
+                    <ComboBoxItem Content="Everyone" Tag="{x:Static local:WhoToShow.Everyone}" />
+                    <ComboBoxItem Content="Everyone, highlight my list" Tag="{x:Static local:WhoToShow.HighlightMyList}" />
+                    <ComboBoxItem Content="Only my list" Tag="{x:Static local:WhoToShow.OnlyMyList}" />
+                </ComboBox>
+            </local:SettingRow>
+
+            <StackPanel Visibility="{Binding UsesMyList, Converter={StaticResource ShowIf}}">
+                <TextBlock Text="My list" Style="{StaticResource SectionTitle}" />
+                <local:SettingRow Label="People on my list" IsWide="True">
+                    <local:NameList x:Name="MyList" Names="{Binding MyList}" />
+                </local:SettingRow>
+                <local:SettingRow Label="Include all moderators">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding AllMods, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="Include all VIPs">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding AllVips, Mode=TwoWay}" />
+                </local:SettingRow>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding UsesHighlight, Converter={StaticResource ShowIf}}">
+                <TextBlock Text="Highlight colors" Style="{StaticResource SectionTitle}" />
+                <local:SettingRow Label="People on my list">
+                    <xctk:ColorPicker SelectedColor="{Binding MyListColor}" AutomationProperties.Name="Highlight color for people on my list" />
+                </local:SettingRow>
+                <local:SettingRow Label="Moderators" Note="Used when all moderators are included.">
+                    <xctk:ColorPicker SelectedColor="{Binding ModsColor}" AutomationProperties.Name="Highlight color for moderators" />
+                </local:SettingRow>
+                <local:SettingRow Label="VIPs" Note="Used when all VIPs are included.">
+                    <xctk:ColorPicker SelectedColor="{Binding VipsColor}" AutomationProperties.Name="Highlight color for VIPs" />
+                </local:SettingRow>
+            </StackPanel>
+
+            <TextBlock Text="Hide messages" Style="{StaticResource SectionTitle}" />
+            <local:SettingRow Label="Blocked people" Note="Messages from these people are never shown." IsWide="True">
+                <local:NameList x:Name="BlockedPeople" Names="{Binding BlockedPeople}" />
+            </local:SettingRow>
+            <local:SettingRow Label="Hide bots" Note="Hides common chat bots such as Nightbot and StreamElements. Add any others to the blocked people.">
+                <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding HideBots, Mode=TwoWay}" />
+            </local:SettingRow>
+
+            <StackPanel Visibility="{Binding HasWordFilters, Converter={StaticResource ShowIf}}">
+                <local:SettingRow Label="Hide commands" Note="Hides messages that start with an exclamation mark, such as !discord.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding HideCommands, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow x:Name="BlockedWordsRow" Label="Blocked words" IsWide="True"
+                                  Note="Hides messages that contain this. Put | between words, for example: spoiler|giveaway. Capital letters matter. This is a regular expression, so characters like ( [ * ? have a special meaning.">
+                    <TextBox Text="{Binding BlockedWords, UpdateSourceTrigger=PropertyChanged}" TextChanged="BlockedWords_TextChanged" />
+                </local:SettingRow>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
