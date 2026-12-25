@@ -1194,39 +1194,6 @@ public partial class MainWindow : Window, BrowserWindow
         ShellHelper.OpenFolder(folderPath);
     }
 
-    public void CreateNewWindow(string URL, string displayName, string CustomCSS, bool allowInteraction)
-    {
-        if (string.IsNullOrEmpty(URL))
-        {
-            MessageBox.Show("Empty or Invalid URL.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-
-        if (App.Settings.GeneralSettings.CustomWindows.Contains(URL))
-        {
-            MessageBox.Show("That URL already exists as a window.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        else
-        {
-            App.Settings.GeneralSettings.CustomWindows.Add(URL);
-            Debug.WriteLine("Creating new window with URL: " + URL);
-            Debug.WriteLine("Custom CSS: " + CustomCSS);
-            OpenNewCustomWindow(URL, displayName, CustomCSS, allowInteraction);
-        }
-    }
-
-    private void CreateNewWindowDialog(Window? owner = null)
-    {
-        if (!hasWebView2Runtime) return;
-        Input_Custom inputDialog = new Input_Custom();
-        inputDialog.Owner = owner;
-
-        if (inputDialog.ShowDialog() == true)
-        {
-            CreateNewWindow(inputDialog.Url, inputDialog.DisplayName, inputDialog.CustomCSS, inputDialog.AllowInteraction);
-        }
-    }
-
     private void MenuItem_ClickNewWindow(object sender, RoutedEventArgs e)
     {
         if (!hasWebView2Runtime) return;
@@ -1361,21 +1328,6 @@ public partial class MainWindow : Window, BrowserWindow
         {
             Debug.WriteLine($"Could not check the pattern: {ex.Message}");
             return null;
-        }
-    }
-
-    private void OpenNewCustomWindow(string URL, string displayName, string CustomCSS, bool allowInteraction)
-    {
-        CustomWindow newWindow = new CustomWindow(this, URL, displayName, CustomCSS, allowInteraction);
-        windows.Add(newWindow);
-        newWindow.Show();
-    }
-
-    public void RemoveCustomWindow(string url)
-    {
-        if (App.Settings.GeneralSettings.CustomWindows.Contains(url))
-        {
-            App.Settings.GeneralSettings.CustomWindows.Remove(url);
         }
     }
 
@@ -1547,12 +1499,7 @@ public partial class MainWindow : Window, BrowserWindow
         LoadNotificationSound();
 
         // Open any custom windows
-        if (App.Settings.GeneralSettings.CustomWindows != null)
-        {
-            // Using default values for CustomWindows, but it will load them from the settings once opened
-            foreach (string url in App.Settings.GeneralSettings.CustomWindows)
-                OpenNewCustomWindow(url, "", "", false);
-        }
+        OpenSavedWidgets();
 
         // TODO: Temporary, remove this later on
         if (App.Settings.GeneralSettings.jChatURL.ToLower().Contains("giambaj.it"))

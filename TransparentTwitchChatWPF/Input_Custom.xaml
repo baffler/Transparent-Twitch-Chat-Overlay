@@ -12,9 +12,9 @@
         WindowStyle="ToolWindow"
         Topmost="True"
         Width="420"
-        Height="485"
+        Height="500"
         Background="#1A1A1A"
-        Title="Enter Custom URL" SizeToContent="Manual" WindowStartupLocation="CenterScreen" ContentRendered="Window_ContentRendered">
+        Title="Add Widget" SizeToContent="Manual" WindowStartupLocation="CenterScreen" ContentRendered="Window_ContentRendered">
     <Grid Margin="10">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="Auto" />
@@ -32,7 +32,12 @@
             <Label Name="lblName">Display Name:</Label>
             <TextBox Name="txtName" MinWidth="250"></TextBox>
             <Label Name="lblQuestion">Custom URL:</Label>
-            <TextBox Name="txtUrl" MinWidth="250"></TextBox>
+            <TextBox Name="txtUrl" MinWidth="250" TextChanged="txtUrl_TextChanged"></TextBox>
+            <TextBlock Name="txtUrlError"
+                    Margin="0,5,0,0"
+                    Foreground="#FF8A80"
+                    TextWrapping="Wrap"
+                    Visibility="Collapsed" />
             <TextBlock 
                     Margin="0,10,0,0" 
                     FontStyle="Italic" 
