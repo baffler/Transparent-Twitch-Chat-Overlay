@@ -86,6 +86,7 @@ namespace TransparentTwitchChatWPF
                     ConfigureServices((context, services) =>
                     {
                         services.AddSingleton<MainWindow>();
+                        services.AddSingleton<IWidgetManager>(sp => sp.GetRequiredService<MainWindow>());
                 
                         services.AddTwitchLibEventSubWebsockets();
                         services.AddSingleton<TwitchService>();

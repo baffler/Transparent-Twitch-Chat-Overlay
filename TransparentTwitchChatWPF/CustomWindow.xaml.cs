@@ -2,7 +2,7 @@
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using System.Diagnostics;
-using System.Security.Policy;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Interop;
@@ -107,6 +107,48 @@ namespace TransparentTwitchChatWPF
         public void Persist()
         {
             App.Settings.Tracker.Persist(this);
+        }
+
+        /// <summary>
+        /// Changes what this widget shows and saves it. Everything else, like its size, position, zoom and opacity,
+        /// stays the same. With a new address the widget is saved under a new id, and the caller
+        /// has to delete what was saved under the old one.
+        /// </summary>
+        public void Edit(string url, string displayName, string css, bool allowInteraction)
+        {
+            bool urlChanged = url != Url;
+            bool cssChanged = css != (customCSS ?? "");
+            bool samePage = url.Split('#')[0] == Url.Split('#')[0];
+
+            Url = url;
+            HashCode = Hasher.Create64BitHash(url);
+            DisplayName = string.IsNullOrWhiteSpace(displayName) ? HashCode : displayName.Trim();
+            customCSS = css;
+            menuItemCheckboxAllowInteraction.IsChecked = allowInteraction; // Its event handlers apply the change
+
+            UpdateTitle();
+            Persist();
+
+            // A browser that is still starting loads the page with the new values by itself
+            if (!_webViewReady) return;
+
+            if (urlChanged && samePage)
+            {
+                // Only the part after # is different. Navigating there doesn't load the page again,
+                // so it would go on with what it read from the old address.
+                string newUrl = JsonSerializer.Serialize(url);
+                webView.ExecuteScriptAsync(
+                    $"{{ const url = new URL({newUrl}).href; location.replace(url); if (location.href === url) location.reload(); }}");
+            }
+            else if (urlChanged)
+            {
+                SetBackgroundOpacity(OpacityLevel); // It's solid if reloading the old address failed
+                NavigateToUrl(url);
+            }
+            else if (cssChanged)
+            {
+                webView.Reload();
+            }
         }
 
         #region Setup And Initialization
@@ -459,7 +501,7 @@ namespace TransparentTwitchChatWPF
             catch (Exception ex)
             {
                 string urlStatus = string.IsNullOrEmpty(url) ? "<Empty>" : url;
-                Debug.WriteLine($"Failed to navigate to custom chat URL: {urlStatus}\n{ex.Message}\n{ex.StackTrace}");
+                Debug.WriteLine($"Failed to navigate to a widget's URL: {ex.Message}\n{ex.StackTrace}");
                 MessageBox.Show($"Failed to navigate to the custom chat URL. Please check the URL and try again.\n\nUrl: '{urlStatus}'", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
 
                 try
@@ -524,6 +566,7 @@ namespace TransparentTwitchChatWPF
 
                 DisplayName = name;
                 UpdateTitle();
+                _mainWindow.OnWidgetsChanged();
             }
         }
 
@@ -641,26 +684,10 @@ namespace TransparentTwitchChatWPF
                 return;
             }
 
-            if (MessageBox.Show("This will delete the settings for this window. Are you sure?", "Remove Window", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes)
+            if (ConfirmRemove(new WidgetInfo(this.Url, this.DisplayName)))
             {
-                this._mainWindow.RemoveCustomWindow(this.Url);
-
-                // TODO: Remove the tracking configuration for this window
-                /*string path = (Services.Tracker.StoreFactory as Jot.Storage.JsonFileStoreFactory).StoreFolderPath;
-                string jsonFile = Path.Combine(path, "CustomWindow_" + this.hashCode + ".json");
-                Debug.WriteLine(jsonFile);
-
-                //trackingConfig.AutoPersistEnabled = false;
-
-                if (File.Exists(jsonFile))
-                {
-                    try
-                    {
-                        File.Delete(jsonFile);
-                    }
-                    catch { }
-                }*/
-
+                // Closing saves this window once more, so its settings can only be deleted after that
+                this.Closed += (s, args) => this._mainWindow.RemoveCustomWindow(this.Url);
                 e.Cancel = false;
             }
             else
@@ -678,6 +705,12 @@ namespace TransparentTwitchChatWPF
             // Done a bit later, because the browser itself can be what's closing the window.
             if (_webViewReady && !App.IsShuttingDown)
                 Dispatcher.BeginInvoke(() => webView.Dispose());
+        }
+
+        public static bool ConfirmRemove(WidgetInfo widget)
+        {
+            return MessageBox.Show($"Remove \"{widget.Name}\" ({widget.Site})?\n\nThis closes the widget and deletes its settings.",
+                "Remove Widget", MessageBoxButton.YesNo, MessageBoxImage.Warning) == MessageBoxResult.Yes;
         }
 
         private void Window_Loaded(object sender, RoutedEventArgs e)
