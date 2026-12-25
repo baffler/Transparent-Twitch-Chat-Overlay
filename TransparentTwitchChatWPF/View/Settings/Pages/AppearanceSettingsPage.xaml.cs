@@ -30,6 +30,7 @@ namespace TransparentTwitchChatWPF.View.Settings;
 public partial class AppearanceSettingsPage : UserControl
 {
     WebView2 webView;
+    private string _loadedChannel = string.Empty;
 
     public AppearanceSettingsPage()
     {
@@ -68,6 +69,7 @@ public partial class AppearanceSettingsPage : UserControl
         webView.CoreWebView2.SetVirtualHostNameToFolderMapping(OverlayPathHelper.GetNativeChatHostname(),
             OverlayPathHelper.GetNativeChatPath(), CoreWebView2HostResourceAccessKind.DenyCors);
 
+        _loadedChannel = App.Settings.jChatSettings.Channel ?? string.Empty;
         string jsonSettings = JsonSerializer.Serialize(App.Settings.jChatSettings);
         var script = $"window.appSettings = {jsonSettings};";
         await webView.CoreWebView2.AddScriptToExecuteOnDocumentCreatedAsync(script);
@@ -105,7 +107,8 @@ public partial class AppearanceSettingsPage : UserControl
         }
     }
 
-    public async Task SaveValues()
+    /// <param name="keepChannel">Whether to ignore this page's channel box, because the channel was changed on the Chat page.</param>
+    public async Task SaveValues(bool keepChannel)
     {
         if (webView != null && webView.CoreWebView2 != null)
         {
@@ -129,7 +132,9 @@ public partial class AppearanceSettingsPage : UserControl
 
             try
             {
+                string savedChannel = App.Settings.jChatSettings.Channel;
                 App.Settings.UpdateJChatConfig(unescapedJson);
+                ApplyChannel(savedChannel, keepChannel);
                 App.Settings.SyncJChatSettings();
                 //MessageBox.Show("Settings saved successfully!");
             }
@@ -138,6 +143,21 @@ public partial class AppearanceSettingsPage : UserControl
                 MessageBox.Show($"Error parsing settings: {ex.Message}");
             }
         }
+    }
+
+    /// <summary>
+    /// This page's settings replace all of jChatSettings, including the channel, which is also on the Chat page.
+    /// Only use the channel from here if this is where the user changed it.
+    /// </summary>
+    private void ApplyChannel(string savedChannel, bool keepChannel)
+    {
+        string pageChannel = App.Settings.jChatSettings.Channel;
+        bool changedHere = !string.IsNullOrWhiteSpace(pageChannel) && pageChannel != _loadedChannel;
+
+        if (keepChannel || !changedHere)
+            App.Settings.jChatSettings.Channel = savedChannel;
+        else if (App.Settings.GeneralSettings.ChatType == (int)ChatTypes.NativeChat)
+            App.Settings.GeneralSettings.Username = pageChannel; // the Chat page does the same
     }
 
     // --- WebView2 Event Handlers ------------------------------------------------------

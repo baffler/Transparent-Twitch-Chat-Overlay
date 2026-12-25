@@ -18,6 +18,13 @@ public partial class ChatSettingsPage : UserControl
     public event Action AppearancePageRequested;
     public event Action RestoreNativeChatDefaultsRequested;
 
+    private string _loadedNativeChatChannel = string.Empty;
+
+    /// <summary>
+    /// Whether the user changed the NativeChat channel on this page.
+    /// </summary>
+    public bool NativeChatChannelChanged => this.tb_nativeChatUsername.Text != _loadedNativeChatChannel;
+
     public ChatSettingsPage()
     {
         InitializeComponent();
@@ -43,6 +50,7 @@ public partial class ChatSettingsPage : UserControl
         this.tb_nativeChatUsername.Text = string.IsNullOrEmpty(App.Settings.jChatSettings.Channel)
             ? App.Settings.GeneralSettings.Username
             : App.Settings.jChatSettings.Channel;
+        _loadedNativeChatChannel = this.tb_nativeChatUsername.Text;
         this.tbTwitchPopoutUsername.Text = App.Settings.GeneralSettings.Username;
         this.cbRedemptions.IsChecked = App.Settings.GeneralSettings.RedemptionsEnabled;
         this.cbRedemptions2.IsChecked = App.Settings.GeneralSettings.RedemptionsEnabled;

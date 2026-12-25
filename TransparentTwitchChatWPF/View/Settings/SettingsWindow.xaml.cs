@@ -60,7 +60,7 @@ public partial class SettingsWindow : Window
 
         _generalSettingsPage.SaveValues();
         _chatSettingsPage.SaveValues();
-        await _appearanceSettingsPage.SaveValues();
+        await _appearanceSettingsPage.SaveValues(keepChannel: _chatSettingsPage.NativeChatChannelChanged);
 
         App.Settings.Persist();
 
