@@ -9,9 +9,11 @@ namespace TransparentTwitchChatWPF
 {
     public class Hotkey
     {
-        public Key Key { get; }
+        // These need init. Loading saved settings fills in the default Hotkey that's already there,
+        // and without a setter the saved values are silently skipped.
+        public Key Key { get; init; }
 
-        public ModifierKeys Modifiers { get; }
+        public ModifierKeys Modifiers { get; init; }
 
         public Hotkey(Key key, ModifierKeys modifiers)
         {
