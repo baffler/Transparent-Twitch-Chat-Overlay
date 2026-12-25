@@ -85,7 +85,8 @@ namespace TransparentTwitchChatWPF
                     cw.Top, cw.Width, cw.Height, cw.Left, cw.WindowState
                 })
                 .PersistOn(nameof(Window.Closing))
-                .StopTrackingOn(nameof(Window.Closing));
+                // Not on Closing: the user can still cancel that, and then later changes have to be saved too
+                .StopTrackingOn(nameof(Window.Closed));
             App.Settings.Tracker.Track(this);
 
             this.Title = DisplayName;
