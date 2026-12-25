@@ -35,13 +35,6 @@ public partial class ConnectionSettingsPage : UserControl
     {
         InitializeComponent();
         _twitchAuthService = twitchAuthService;
-        // Subscribe to the instance event.
-        _twitchAuthService.AccessTokenReceived += OnAccessTokenReceived;
-
-        // Unsubscribe to prevent memory leaks
-        this.Unloaded += (s, e) => {
-            _twitchAuthService.AccessTokenReceived -= OnAccessTokenReceived;
-        };
 
         _api = new TwitchAPI();
         _api.Settings.ClientId = "yv4bdnndvd4gwsfw7jnfixp0mnofn7";
@@ -49,7 +42,19 @@ public partial class ConnectionSettingsPage : UserControl
 
     public void SetupValues()
     {
+        // Listen for as long as the settings window is open, not just while this page is showing.
+        // This page is what stores the new token, so a login that finishes while another page is showing must still reach it.
+        _twitchAuthService.AccessTokenReceived += OnAccessTokenReceived;
+
         ValidateTwitchConnection();
+    }
+
+    /// <summary>
+    /// Call when the settings window closes. The auth service outlives this page and would keep it in memory.
+    /// </summary>
+    public void Cleanup()
+    {
+        _twitchAuthService.AccessTokenReceived -= OnAccessTokenReceived;
     }
 
     private async void btConnect_Click(object sender, RoutedEventArgs e)

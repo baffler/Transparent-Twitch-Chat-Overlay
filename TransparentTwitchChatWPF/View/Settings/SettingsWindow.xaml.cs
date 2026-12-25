@@ -86,6 +86,7 @@ public partial class SettingsWindow : Window
 
         _connectionSettingsPage.SetupValues();
         _connectionSettingsPage.TwitchConnectionStatusChanged += _chatSettingsPage.OnTwitchConnectionStatusChanged;
+        this.Closed += (s, e) => _connectionSettingsPage.Cleanup();
     }
 
     private void ShowTwitchConnectionPage()
