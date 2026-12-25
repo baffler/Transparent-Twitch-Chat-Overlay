@@ -95,19 +95,9 @@ namespace TransparentTwitchChatWPF
                         services.AddSingleton<WebViewConfigurator>();
                         services.AddSingleton<NativeChatFileManager>();
 
-                        // Settings pages
-                        services.AddTransient<ConnectionSettingsPage>();
-                        services.AddTransient<ChatSettingsPage>();
-                        services.AddTransient<AppearanceSettingsPage>();
-                        services.AddTransient<GeneralSettingsPage>();
-                        services.AddTransient<WidgetSettingsPage>();
-                        services.AddTransient<AboutSettingsPage>();
-
-                        // Main settings window
-                        services.AddTransient<SettingsWindow>();
-
-                        // New settings window
+                        // Settings window
                         services.AddSingleton<TwitchAccount>();
+                        services.AddTransient<WidgetSettingsPage>();
                         services.AddTransient<SettingsDialog>();
                     })
                     .ConfigureLogging(logging =>

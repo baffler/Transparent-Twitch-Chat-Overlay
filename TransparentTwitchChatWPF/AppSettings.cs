@@ -3,7 +3,6 @@ using Jot.Storage;
 using System.Collections.Specialized;
 using System.Diagnostics;
 using System.IO;
-using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Input;
 using TransparentTwitchChatWPF.Helpers;
@@ -214,43 +213,6 @@ public class AppSettings
     public void Persist()
     {
         this.Tracker.Persist(this);
-    }
-
-    public void RevertChanges()
-    {
-        this.Tracker.Track(this);
-    }
-
-
-    /// <summary>
-    /// Deserializes a JSON string into the jChatSettings object and persists the changes.
-    /// </summary>
-    /// <param name="jsonConfig">The JSON string received from the WebView.</param>
-    public void UpdateJChatConfig(string jsonConfig)
-    {
-        if (string.IsNullOrWhiteSpace(jsonConfig)) return;
-
-        try
-        {
-            // Use the System.Text.Json serializer to convert the JSON string
-            // into a new instance of your jChatConfig class.
-            var newSettings = JsonSerializer.Deserialize<jChatConfig>(jsonConfig);
-
-            if (newSettings != null)
-            {
-                // Replace the existing settings object with the new one.
-                this.jChatSettings = newSettings;
-
-                // Don't save the AppSettings just yet
-                // We'll call Persist() after the user clicks Save button in the settings dialog.
-                //this.Persist();
-            }
-        }
-        catch (JsonException ex)
-        {
-            // It's good practice to log any errors if the JSON is malformed.
-            Debug.WriteLine($"Error deserializing jChatConfig: {ex.Message}");
-        }
     }
 
     public void SyncJChatSettings()

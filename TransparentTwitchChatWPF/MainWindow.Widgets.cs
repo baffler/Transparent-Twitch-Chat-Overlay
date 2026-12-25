@@ -80,11 +80,6 @@ public partial class MainWindow : IWidgetManager
         WidgetsChanged?.Invoke();
     }
 
-    private void CreateNewWindowDialog(Window owner = null)
-    {
-        AddWidget(owner);
-    }
-
     public void CreateNewWindow(string URL, string displayName, string CustomCSS, bool allowInteraction)
     {
         var widget = OpenNewCustomWindow(URL, displayName, CustomCSS, allowInteraction);

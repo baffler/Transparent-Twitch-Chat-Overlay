@@ -11,9 +11,6 @@ public partial class WidgetSettingsPage : UserControl
 {
     private readonly IWidgetManager _widgetManager;
 
-    // The page adds widgets itself now. This is only here until nothing subscribes to it anymore.
-    public event Action WidgetCreationRequested { add { } remove { } }
-
     public WidgetSettingsPage(IWidgetManager widgetManager)
     {
         InitializeComponent();

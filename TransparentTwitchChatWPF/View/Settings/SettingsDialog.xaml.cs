@@ -13,7 +13,6 @@ public class SettingsDialogActions
     public Func<Window, Task> CheckForUpdates { get; set; }
     public Action RestoreChatFiles { get; set; }
     public Action OpenSettingsFolder { get; set; }
-    public Action<Window> CreateWidget { get; set; }
 
     /// <summary>See FiltersPage.</summary>
     public Func<string, Task<string>> FindPatternProblem { get; set; }
@@ -45,7 +44,6 @@ public partial class SettingsDialog : Window
         _appearancePage = new AppearancePage(_draft);
         _filtersPage = new FiltersPage(_draft, pattern => Actions.FindPatternProblem(pattern));
         _soundsPage = new SoundsPage(_draft);
-        widgetPage.WidgetCreationRequested += () => Actions.CreateWidget?.Invoke(this);
 
         // Icons are from Segoe MDL2 Assets, which comes with Windows 10 and 11.
         Sidebar.ItemsSource = new[]

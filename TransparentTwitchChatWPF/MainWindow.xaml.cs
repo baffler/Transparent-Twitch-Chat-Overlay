@@ -215,7 +215,6 @@ public partial class MainWindow : Window, BrowserWindow
         _timerCheckForegroundFocus.Start();
 
         SetupOrReplaceHotkeys();
-        //SettingsWindow.SettingsWindowActive += OnSettingsWindowActive;
 
         InitializeWebViewAsync();
     }
@@ -1197,7 +1196,7 @@ public partial class MainWindow : Window, BrowserWindow
     private void MenuItem_ClickNewWindow(object sender, RoutedEventArgs e)
     {
         if (!hasWebView2Runtime) return;
-        CreateNewWindowDialog();
+        AddWidget(owner: null);
     }
 
     private string GetSoundClipsFolder()
@@ -1271,7 +1270,6 @@ public partial class MainWindow : Window, BrowserWindow
             _settingsDialog.Actions.CheckForUpdates = owner => CheckForUpdateAsync(notifyIfNoUpdate: true, owner);
             _settingsDialog.Actions.RestoreChatFiles = RestoreNativeChatFiles;
             _settingsDialog.Actions.OpenSettingsFolder = OpenSettingsFolder;
-            _settingsDialog.Actions.CreateWidget = CreateNewWindowDialog;
             _settingsDialog.Actions.FindPatternProblem = FindPatternProblemAsync;
             saved = _settingsDialog.ShowDialog() == true;
         }
