@@ -1,0 +1,57 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.Settings.OverlayPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TransparentTwitchChatWPF.View.Settings"
+             xmlns:ttco="clr-namespace:TransparentTwitchChatWPF"
+             xmlns:ui="http://schemas.modernwpf.com/2019">
+    <UserControl.Resources>
+        <ResourceDictionary Source="../SettingsStyles.xaml" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,0,24,16">
+        <StackPanel>
+            <local:SettingRow Label="Zoom" Note="Makes everything in the chat window bigger or smaller.">
+                <StackPanel Orientation="Horizontal">
+                    <Slider Width="200" Minimum="10" Maximum="400" TickFrequency="5" IsSnapToTickEnabled="True" SmallChange="5" LargeChange="25"
+                            Value="{Binding ZoomPercent}" AutomationProperties.Name="Zoom" />
+                    <TextBlock Width="48" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding ZoomPercent, StringFormat={}{0}%}" />
+                </StackPanel>
+            </local:SettingRow>
+            <local:SettingRow Label="Background opacity" Note="Darkens the area behind chat to make it easier to read. 0% is see-through.">
+                <StackPanel Orientation="Horizontal">
+                    <Slider Width="200" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                            Value="{Binding OpacityPercent}" AutomationProperties.Name="Background opacity" />
+                    <TextBlock Width="48" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding OpacityPercent, StringFormat={}{0}%}" />
+                </StackPanel>
+            </local:SettingRow>
+            <local:SettingRow Label="Allow clicking in chat while borders show"
+                              Note="Lets you scroll chat and click links. With the borders hidden, clicks always go through to the game.">
+                <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding AllowInteraction, Mode=TwoWay}" />
+            </local:SettingRow>
+            <local:SettingRow Label="Hide the taskbar icon"
+                              Note="You'll need the icon in the notification area next to the clock to open the app's menu.">
+                <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding HideTaskbarIcon, Mode=TwoWay}" />
+            </local:SettingRow>
+            <TextBlock Margin="2,0,0,0" FontSize="12">
+                <Hyperlink NavigateUri="https://github.com/baffler/Transparent-Twitch-Chat-Overlay/wiki/Using-the-Tray-Icon"
+                           RequestNavigate="Hyperlink_RequestNavigate">How to use the notification area icon</Hyperlink>
+            </TextBlock>
+
+            <TextBlock Text="Hotkeys" Style="{StaticResource SectionTitle}" />
+            <TextBlock Style="{StaticResource PageNote}" FontSize="12"
+                       Text="These work in every app and game. Include Ctrl, Alt or Shift, because other apps can't use the same keys while this app runs." />
+            <local:SettingRow Label="Show or hide the borders" Note="With the borders hidden, chat is click-through. Keep a hotkey for this to get them back quickly.">
+                <local:HotkeyPicker Hotkey="{Binding ToggleBordersHotkey}" />
+            </local:SettingRow>
+            <local:SettingRow Label="Turn clicking in chat on or off">
+                <local:HotkeyPicker Hotkey="{Binding ToggleInteractableHotkey}" />
+            </local:SettingRow>
+            <local:SettingRow Label="Bring chat to the top" Note="Use this if a game or another window covers chat.">
+                <local:HotkeyPicker Hotkey="{Binding BringToTopHotkey}" />
+            </local:SettingRow>
+            <TextBlock Text="Two of these hotkeys are the same, so only the first one will work." Margin="2,4,0,0"
+                       Foreground="{StaticResource SettingsErrorText}" AutomationProperties.LiveSetting="Assertive"
+                       Visibility="{Binding HasDuplicateHotkeys, Converter={StaticResource ShowIf}}" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

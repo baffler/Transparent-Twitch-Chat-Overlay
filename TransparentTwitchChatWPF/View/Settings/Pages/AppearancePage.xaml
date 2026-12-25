@@ -1,0 +1,86 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.Settings.AppearancePage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TransparentTwitchChatWPF.View.Settings"
+             xmlns:ttco="clr-namespace:TransparentTwitchChatWPF"
+             xmlns:ui="http://schemas.modernwpf.com/2019">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="../SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- The CSS box fills the page, and the page only scrolls if that leaves too little room for it. -->
+            <Style x:Key="CssPage" TargetType="ScrollViewer" BasedOn="{StaticResource {x:Type ScrollViewer}}">
+                <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+                <Setter Property="Padding" Value="24,0,24,16" />
+            </Style>
+            <Style x:Key="CssPageContent" TargetType="DockPanel">
+                <Setter Property="Height" Value="{Binding ViewportHeight, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" />
+                <Setter Property="MinHeight" Value="440" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Grid>
+        <!-- NativeChat: its own web page, because the preview uses NativeChat's styles. -->
+        <Grid Visibility="{Binding IsNativeChat, Converter={StaticResource ShowIf}}">
+            <Grid x:Name="WebHost" />
+            <StackPanel x:Name="ProblemPanel" Visibility="Collapsed" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+                <TextBlock x:Name="ProblemText" TextWrapping="Wrap" TextAlignment="Center" />
+                <Button Content="Try again" HorizontalAlignment="Center" Margin="0,14,0,0" Click="TryAgain_Click" />
+            </StackPanel>
+        </Grid>
+
+        <ScrollViewer Visibility="{Binding IsTwitchPopout, Converter={StaticResource ShowIf}}" Style="{StaticResource CssPage}">
+            <DockPanel Style="{StaticResource CssPageContent}">
+                <local:SettingRow DockPanel.Dock="Top" Label="Use the default CSS"
+                                  Note="The default makes the popout transparent and hides Twitch's buttons. Turn this off to write your own.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding UseDefaultPopoutCss, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="Popout CSS" IsWide="True">
+                    <local:CssEditor MinHeight="120" Css="{Binding PopoutCss}" IsReadOnly="{Binding UseDefaultPopoutCss}" />
+                </local:SettingRow>
+            </DockPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Visibility="{Binding IsCustomUrl, Converter={StaticResource ShowIf}}" Style="{StaticResource CssPage}">
+            <DockPanel Style="{StaticResource CssPageContent}">
+                <local:SettingRow Label="CSS for your page" IsWide="True"
+                                  Note="Added to the page after it loads. KapChat uses the same CSS.">
+                    <local:CssEditor MinHeight="120" Css="{Binding CustomCss}" />
+                </local:SettingRow>
+            </DockPanel>
+        </ScrollViewer>
+
+        <ScrollViewer Visibility="{Binding IsKapChat, Converter={StaticResource ShowIf}}" Style="{StaticResource CssPage}">
+            <DockPanel Style="{StaticResource CssPageContent}">
+                <local:SettingRow DockPanel.Dock="Top" Label="Theme">
+                    <ComboBox Width="240" SelectedIndex="{Binding KapChatTheme}">
+                        <!-- Same order as KapChat.Themes -->
+                        <ComboBoxItem Content="None (only custom CSS)" />
+                        <ComboBoxItem Content="BetterTTV &quot;Black Chat&quot;" />
+                        <ComboBoxItem Content="BetterTTV Dark" />
+                        <ComboBoxItem Content="BetterTTV Light" />
+                        <ComboBoxItem Content="Dark" />
+                        <ComboBoxItem Content="Light" />
+                        <ComboBoxItem Content="S0N0S 1080p" />
+                        <ComboBoxItem Content="S0N0S 1440p" />
+                    </ComboBox>
+                </local:SettingRow>
+                <local:SettingRow DockPanel.Dock="Top" Label="Fade out old messages">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding FadeChat, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow DockPanel.Dock="Top" Label="Seconds before a message fades"
+                                  Visibility="{Binding FadeChat, Converter={StaticResource ShowIf}}">
+                    <ui:NumberBox Width="120" Minimum="1" Maximum="86400" SmallChange="5" SpinButtonPlacementMode="Compact"
+                                  Value="{Binding FadeSeconds, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="Custom CSS" IsWide="True"
+                                  Note="Added on top of the theme. While there's anything here, your highlight colors and the app's emote sizes for KapChat are off. Custom URL uses the same CSS.">
+                    <local:CssEditor MinHeight="120" Css="{Binding CustomCss}" />
+                </local:SettingRow>
+            </DockPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>
