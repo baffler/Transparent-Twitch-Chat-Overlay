@@ -1,0 +1,219 @@
+/* The Appearance page. It fills the content area of the app's settings window, so it uses that window's look. */
+:root {
+  --background: #222;
+  --control: #2d2d2d;
+  --border: #4a4a4a;
+  --divider: #363636;
+  --text: #fff;
+  --hint: #b0b0b0;
+  --accent: #4cc2ff;
+  --preview-height: clamp(150px, 34vh, 280px);
+  color-scheme: dark;
+  /* Keeps the focused control from ending up behind the preview */
+  scroll-padding: calc(var(--preview-height) + 40px) 0 20px;
+}
+
+/* Position, overflow and height undo the chat's own body style */
+body {
+  position: static;
+  overflow: visible;
+  height: auto;
+  padding: 0 24px 24px;
+  background: var(--background);
+  color: var(--text);
+  font: 14px/1.4 "Segoe UI Variable Text", "Segoe UI", sans-serif;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Preview */
+
+.preview {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 16px 0 12px;
+  background: var(--background);
+}
+
+#preview_box {
+  position: relative;
+  overflow: hidden;
+  height: var(--preview-height);
+  border-radius: 6px;
+  /* From dark to light, like a game would be, so shadow and outline can be seen */
+  background: linear-gradient(120deg, #20262e, #5d6b78);
+}
+
+#preview_box.light {
+  background: #f2f2f2;
+}
+
+#light_background {
+  position: absolute;
+  top: 24px;
+  right: 8px;
+}
+
+#light_background[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* Rows */
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--divider);
+}
+
+.row > :first-child {
+  flex: 1;
+  margin-right: 16px;
+}
+
+small,
+.row.unused > :first-child::after {
+  display: block;
+  color: var(--hint);
+  font-size: 12px;
+}
+
+.row.unused > :first-child::after {
+  content: "Not used with this theme.";
+}
+
+.row.unused small {
+  display: none;
+}
+
+h2 {
+  margin: 24px 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+summary {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--divider);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--control);
+}
+
+footer {
+  margin-top: 24px;
+  color: var(--hint);
+  font-size: 12px;
+}
+
+a {
+  color: var(--accent);
+}
+
+/* Controls */
+
+select,
+button,
+input {
+  box-sizing: border-box;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--control);
+  color: var(--text);
+  font: inherit;
+}
+
+select,
+input[type="text"] {
+  flex: none;
+  width: clamp(150px, 40%, 260px);
+  padding: 0 8px;
+}
+
+input[type="number"] {
+  width: 76px;
+  margin: 0 4px;
+  padding: 0 4px 0 8px;
+}
+
+input[type="color"] {
+  width: 44px;
+  padding: 3px;
+}
+
+button {
+  padding: 0 12px;
+}
+
+button:hover,
+select:hover:enabled {
+  background: #383838;
+}
+
+:disabled {
+  opacity: 0.4;
+}
+
+/* Checkboxes look like the on/off switches of the settings window */
+input[type="checkbox"] {
+  flex: none;
+  appearance: none;
+  position: relative;
+  width: 40px;
+  height: 20px;
+  margin: 0;
+  border-color: #9a9a9a;
+  border-radius: 10px;
+  /* Windows contrast themes would remove the colors that show on and off */
+  forced-color-adjust: none;
+}
+
+input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #cfcfcf;
+}
+
+input[type="checkbox"]:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+input[type="checkbox"]:checked::after {
+  left: 23px;
+  background: #000;
+}
+
+#pronoun_list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  column-gap: 32px;
+}
+
+/* In the list a pronoun is a sample, not a label in a chat message */
+.row .pronoun {
+  margin-left: 0;
+  font-size: 13px;
+}
