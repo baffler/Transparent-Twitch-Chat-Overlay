@@ -37,6 +37,27 @@ function escapeHtml(message) {
     .replace(/(>)(?!\()/g, "&gt;");
 }
 
+let chatProblem = null;
+
+// Keeps a problem on screen until it clears, so a chat that isn't working is never just blank.
+function ShowChatProblem(kind, title, details) {
+    chatProblem = kind;
+    console.error("NativeChat: " + title + ". " + details);
+
+    $("#chat_problem").remove();
+    const $problem = $('<div id="chat_problem" class="native-chat-api-notice"></div>');
+    $('<div class="native-chat-api-notice-title"></div>').text(title).appendTo($problem);
+    $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($problem);
+    $problem.appendTo("body");
+}
+
+function ClearChatProblem() {
+    if (!chatProblem) return;
+
+    chatProblem = null;
+    $("#chat_problem").remove();
+}
+
 let hasShownTwitchApiAuthNotice = false;
 
 function ShowTwitchApiAuthNotice(reason) {
@@ -224,7 +245,7 @@ function GetTwitchUserID(channel) {
                             }]
                         });
                     } else {
-                        def.resolve({ error: "User not found via fallback API", data: [] });
+                        def.resolve({ data: [] });
                     }
                 })
                 .fail(function(err) {

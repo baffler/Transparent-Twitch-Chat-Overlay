@@ -34,6 +34,7 @@
 
 let config = {};
 let hasStartedNativeChat = false;
+let lastScriptError = "";
 const nativeChatProtocolVersion = 2;
 const nativeChatHost = window.chrome && window.chrome.webview ? window.chrome.webview : null;
 
@@ -67,16 +68,31 @@ nativeChatHost.addEventListener('message', event => {
 
   if (!hasStartedNativeChat) {
       hasStartedNativeChat = true;
+
+      if (!config.channel) {
+          ShowChatProblem("channel", "No channel set", "Enter your Twitch username in Settings > Chat.");
+          return;
+      }
+
       console.log(`Connecting to channel: ${config.channel}`);
       
       // Apply the settings and connect
-      Chat.applySettings(config);
-      Chat.connect(config.channel);
+      try {
+          Chat.applySettings(config);
+          Chat.connect(config.channel);
+      } catch (error) {
+          ShowChatProblem("error", "Chat couldn't start", String(error));
+          throw error;
+      }
   }
 });
 } else {
   console.warn("NativeChat host bridge is unavailable.");
 }
+
+window.addEventListener("error", event => {
+  if (event.message) lastScriptError = event.message;
+});
 
 function notifyNativeChatReady() {
   if (nativeChatHost) {
@@ -84,6 +100,12 @@ function notifyNativeChatReady() {
       type: "NativeChatReady",
       protocolVersion: nativeChatProtocolVersion
     });
+
+    setTimeout(() => {
+      if (!hasStartedNativeChat) {
+        ShowChatProblem("settings", "Chat didn't get its settings", "Restart the app. If that doesn't help, use Restore Default Chat Files in Settings > Chat.");
+      }
+    }, 10000);
   }
 }
 
@@ -459,8 +481,8 @@ Chat = {
         Chat.info.id = "1"
         error = true;
       }
-      if (res.data.length == 0) {
-        console.log("No user found");
+      if (!error && res.data.length == 0) {
+        ShowChatProblem("channel", `Channel "${Chat.info.channel}" not found`, "Check the username in Settings > Chat.");
         Chat.info.id = "1"
         error = true;
       }
@@ -1919,8 +1941,26 @@ Chat = {
     }, 100);
   },
 
+  // Twitch confirms every join. If that doesn't happen in time, say what's wrong.
+  expectJoin: function () {
+    clearTimeout(Chat.joinTimer);
+    Chat.joinTimer = setTimeout(function () {
+      // Already showing something more specific
+      if (chatProblem) return;
+
+      if (Chat.socketOpen) {
+        ShowChatProblem("connection", `Couldn't join "${Chat.info.channel}"`, "Twitch didn't answer. Check the username in Settings > Chat.");
+      } else if (!Chat.info.connected && lastScriptError) {
+        ShowChatProblem("error", "Chat couldn't start", lastScriptError);
+      } else {
+        ShowChatProblem("connection", "Can't reach Twitch chat", "Check your internet connection. Still trying to connect.");
+      }
+    }, 20000);
+  },
+
   connect: function (channel) {
     Chat.info.channel = channel;
+    Chat.expectJoin();
     var title = $(document).prop("title");
     $(document).prop("title", title + Chat.info.channel);
 
@@ -1935,6 +1975,7 @@ Chat = {
 
       socket.onopen = function () {
         console.log("Native Chat: Connected");
+        Chat.socketOpen = true;
         socket.send("PASS native\r\n");
         socket.send(
           "NICK justinfan" + Math.floor(Math.random() * 99999) + "\r\n"
@@ -1945,6 +1986,8 @@ Chat = {
 
       socket.onclose = function () {
         console.log("Native Chat: Disconnected");
+        Chat.socketOpen = false;
+        Chat.expectJoin();
       };
 
       socket.onmessage = function (data) {
@@ -1959,9 +2002,18 @@ Chat = {
               return;
             case "JOIN":
               console.log("Native Chat: Joined channel #" + Chat.info.channel);
-              if (!Chat.info.connected) {
+              clearTimeout(Chat.joinTimer);
+              if (!Chat.info.connected || chatProblem) {
+                ClearChatProblem();
                 Chat.info.connected = true;
                 SendInfoText("Connected to " + Chat.info.channel);
+              }
+              return;
+            case "NOTICE":
+              // Before the join, a notice is Twitch saying why it won't work
+              // (for example a suspended channel).
+              if (!Chat.info.connected) {
+                ShowChatProblem("channel", `Couldn't join "${Chat.info.channel}"`, message.params[1] || "");
               }
               return;
             case "CLEARMSG":

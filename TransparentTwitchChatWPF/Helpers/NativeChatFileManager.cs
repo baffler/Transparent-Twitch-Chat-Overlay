@@ -605,6 +605,14 @@ public class NativeChatFileManager
             return false;
         }
 
+        // Older chat files expect messages the app no longer sends, so they would never start.
+        if (manifest.ProtocolVersion < SupportedProtocolVersion)
+        {
+            error =
+                $"NativeChat {manifest.Version} is too old for this app (protocol {manifest.ProtocolVersion}, needs {SupportedProtocolVersion}).";
+            return false;
+        }
+
         if (!string.IsNullOrWhiteSpace(manifest.MinimumAppVersion) &&
             TryParseVersion(manifest.MinimumAppVersion, out Version? minimumAppVersion) &&
             TryParseVersion(AppInfo.Version, out Version? appVersion) &&

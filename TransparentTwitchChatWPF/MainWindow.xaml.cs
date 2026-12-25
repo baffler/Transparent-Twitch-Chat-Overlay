@@ -122,6 +122,7 @@ using NHotkey.Wpf;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -170,6 +171,10 @@ public partial class MainWindow : Window, BrowserWindow
     private Button _closeButton;
 
     private bool _isShowingRepairPrompt = false;
+
+    // The page load in progress or on screen, so a late check can tell if its page is still there.
+    private ulong _currentNavigationId = 0;
+    private bool _nativeChatReady = false;
 
     public MainWindow(
         IServiceProvider serviceProvider, 
@@ -503,6 +508,9 @@ public partial class MainWindow : Window, BrowserWindow
         // It's safest to perform UI updates and re-initialization on the UI thread.
         await Dispatcher.InvokeAsync(async () =>
         {
+            // Drop any pending check for the page that just crashed.
+            _currentNavigationId = 0;
+
             MessageBox.Show($"The web component crashed and will now be reloaded.\n'{e.ProcessFailedKind}' Reason: '{e.Reason}'", "WebView2 Error", MessageBoxButton.OK, MessageBoxImage.Error);
 
             // --- Clean up the FAILED instance ---
@@ -905,13 +913,17 @@ public partial class MainWindow : Window, BrowserWindow
     {
         // In NativeChat mode the main view should only ever show NativeChat (or the local repair page).
         // Anything else would receive the messages meant for NativeChat, so send it to the browser.
-        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat)
-            return;
-
-        if (OverlayPathHelper.IsNativeChatUri(e.Uri) ||
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat ||
+            OverlayPathHelper.IsNativeChatUri(e.Uri) ||
             IsLocalHostPage(e.Uri) ||
             string.Equals(e.Uri, new Uri(LocalHtmlHelper.GetIndexHtmlPath()).AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+        {
+            _currentNavigationId = e.NavigationId;
+            _nativeChatReady = false;
+            if (OverlayPathHelper.IsNativeChatUri(e.Uri))
+                _isShowingRepairPrompt = false;
             return;
+        }
 
         e.Cancel = true;
         ShellHelper.OpenWebLinkFromPage(e.Uri);
@@ -938,39 +950,22 @@ public partial class MainWindow : Window, BrowserWindow
     {
         if (!e.IsSuccess)
         {
+            // Not failures: a link NavigationStarting sent to the browser, or a load replaced by a newer one.
+            if (e.WebErrorStatus is CoreWebView2WebErrorStatus.OperationCanceled
+                or CoreWebView2WebErrorStatus.ConnectionAborted)
+            {
+                return;
+            }
+
             Console.WriteLine("webView_NavigationCompleted: (Unsuccessful) " + e.WebErrorStatus.ToString());
 
             var chatType = (ChatTypes)App.Settings.GeneralSettings.ChatType;
 
-            if (chatType == ChatTypes.NativeChat)
+            if (chatType == ChatTypes.NativeChat && !_isShowingRepairPrompt)
             {
-                if (!_isShowingRepairPrompt)
-                {
-                    _isShowingRepairPrompt = true;
-
-                    string errorHtml = @"
-            <!DOCTYPE html>
-            <html>
-            <head>
-                <style>
-                    body { background-color: #18181b; color: #efeff1; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }
-                    h2 { margin-bottom: 5px; }
-                    p { color: #adadb8; margin-bottom: 25px; }
-                    button { background-color: #9146FF; color: white; border: none; padding: 12px 24px; font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; }
-                    button:hover { background-color: #772ce8; }
-                </style>
-            </head>
-            <body>
-                <h2>Chat Files Missing</h2>
-                <p>The local chat files appear to be missing or corrupted.</p>
-                <button onclick=""window.chrome.webview.postMessage('RepairRequested')"">Restore Default Files</button>
-            </body>
-            </html>";
-
-                    // Display the error message with the repair button
-                    this.webView.CoreWebView2.NavigateToString(errorHtml);
-                    return;
-                }
+                ShowNativeChatProblem(
+                    "Chat Files Missing",
+                    "The local chat files appear to be missing or corrupted.");
             }
 
             return;
@@ -982,6 +977,61 @@ public partial class MainWindow : Window, BrowserWindow
         this.webView.Dispatcher.Invoke(() => SetZoomFactor(App.Settings.GeneralSettings.ZoomLevel));
         // Configuration for the current chat type
         await _webViewConfigurator.ConfigureAsync(webView.CoreWebView2);
+
+        await CheckNativeChatStartedAsync();
+    }
+
+    /// <summary>
+    /// NativeChat says when it's ready. If it never does, its scripts didn't run,
+    /// so show that instead of leaving an empty transparent window.
+    /// </summary>
+    private async Task CheckNativeChatStartedAsync()
+    {
+        if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat ||
+            !OverlayPathHelper.IsNativeChatUri(webView.CoreWebView2.Source))
+        {
+            return;
+        }
+
+        ulong navigationId = _currentNavigationId;
+        await Task.Delay(TimeSpan.FromSeconds(10));
+
+        if (navigationId != _currentNavigationId || _nativeChatReady)
+            return;
+
+        _logger.LogError("NativeChat loaded but never reported that it was ready.");
+        ShowNativeChatProblem(
+            "Chat Didn't Start",
+            "The chat page loaded but isn't responding. Its files may be damaged.");
+    }
+
+    /// <summary>
+    /// Replaces the chat with a message and a button that restores the default chat files.
+    /// </summary>
+    private void ShowNativeChatProblem(string title, string message)
+    {
+        _isShowingRepairPrompt = true;
+
+        string errorHtml = $@"
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <style>
+                    body {{ background-color: #18181b; color: #efeff1; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100vh; margin: 0; text-align: center; }}
+                    h2 {{ margin-bottom: 5px; }}
+                    p {{ color: #adadb8; margin-bottom: 25px; }}
+                    button {{ background-color: #9146FF; color: white; border: none; padding: 12px 24px; font-size: 16px; font-weight: bold; border-radius: 4px; cursor: pointer; transition: background-color 0.2s; }}
+                    button:hover {{ background-color: #772ce8; }}
+                </style>
+            </head>
+            <body>
+                <h2>{WebUtility.HtmlEncode(title)}</h2>
+                <p>{WebUtility.HtmlEncode(message)}</p>
+                <button onclick=""window.chrome.webview.postMessage('RepairRequested')"">Restore Default Files</button>
+            </body>
+            </html>";
+
+        webView.CoreWebView2.NavigateToString(errorHtml);
     }
 
     private void RestoreNativeChatFiles()
@@ -1067,11 +1117,8 @@ public partial class MainWindow : Window, BrowserWindow
                     string message = root.GetString() ?? string.Empty;
                     if (message == "RepairRequested" && fromRepairPage)
                     {
+                        // Loads the chat again if the restore worked; otherwise the prompt stays up.
                         RestoreNativeChatFiles();
-
-                        // Reset the flag and navigate back to the normal chat URL
-                        _isShowingRepairPrompt = false;
-                        this.webView.CoreWebView2.Navigate(new NativeChatProvider().GetNavigationUri().ToString());
                     }
 
                     return;
@@ -1103,14 +1150,18 @@ public partial class MainWindow : Window, BrowserWindow
                             ? protocolElement.GetInt32()
                             : 0;
 
-                        if (protocolVersion > NativeChatFileManager.SupportedProtocolVersion)
+                        if (protocolVersion != NativeChatFileManager.SupportedProtocolVersion)
                         {
-                            _logger.LogWarning(
-                                "NativeChat protocol {ProtocolVersion} is newer than this app supports.",
-                                protocolVersion);
+                            _logger.LogError(
+                                "NativeChat uses protocol {ProtocolVersion}, but this app needs {SupportedVersion}.",
+                                protocolVersion, NativeChatFileManager.SupportedProtocolVersion);
+                            ShowNativeChatProblem(
+                                "Chat Files Don't Match",
+                                "The chat files are from a different version of the app, so chat can't start.");
                             return;
                         }
 
+                        _nativeChatReady = true;
                         await new NativeChatProvider().ConfigureAsync(webView.CoreWebView2);
                         return;
                     }

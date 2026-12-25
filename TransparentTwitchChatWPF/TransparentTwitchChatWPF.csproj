@@ -123,6 +123,13 @@
 		<!-- Step 2: Refuse to build without a manifest-backed NativeChat dist. -->
 		<Error Condition="!Exists('$(ProjectDir)..\NativeChatClient\dist\nativechat-manifest.json')" Text="NativeChatClient dist is missing nativechat-manifest.json. Run 'npm.cmd run build' in NativeChatClient before building the WPF app." />
 
+		<!-- dist isn't in git, so it can be older than the source. An outdated chat page doesn't work with a newer app. -->
+		<PropertyGroup>
+			<NativeChatSourceVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ProjectDir)..\NativeChatClient\package.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</NativeChatSourceVersion>
+			<NativeChatDistVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(ProjectDir)..\NativeChatClient\dist\version.json')), '"version":\s*"([^"]+)"').Groups[1].Value)</NativeChatDistVersion>
+		</PropertyGroup>
+		<Error Condition="'$(NativeChatSourceVersion)' != '$(NativeChatDistVersion)'" Text="NativeChatClient dist is out of date (built $(NativeChatDistVersion), source is $(NativeChatSourceVersion)). Run 'npm.cmd run build' in NativeChatClient before building the WPF app." />
+
 		<!-- Step 3: Package the dist output into native-chat.zip.
 		     This zip is embedded in the exe as a resource and extracted at runtime
 		     when files are missing or a newer version is available. -->
