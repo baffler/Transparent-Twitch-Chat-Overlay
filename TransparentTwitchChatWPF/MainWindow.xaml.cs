@@ -1348,6 +1348,9 @@ public partial class MainWindow : Window, BrowserWindow
 #else
         _logger.LogInformation("Checking for updates...");
 
+        bool isUserWaiting = notifyIfNoUpdate;
+        string failure = "Couldn't check for updates.";
+
         var mgr = new UpdateManager(new GithubSource("https://github.com/baffler/Transparent-Twitch-Chat-Overlay", null, false));
 
         try
@@ -1378,6 +1381,8 @@ public partial class MainWindow : Window, BrowserWindow
             {
                 // User clicked "Update Now"
                 _logger.LogInformation($"Downloading and applying update to version {newVersionStr}...");
+                isUserWaiting = true;
+                failure = "Couldn't install the update.";
                 await mgr.DownloadUpdatesAsync(newVersion);
                 // This ends the app without closing its windows, which is when most things are saved.
                 App.Settings.Tracker.PersistAll();
@@ -1396,22 +1401,13 @@ public partial class MainWindow : Window, BrowserWindow
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error checking for updates (Outer Exception)");
+            _logger.LogError(ex, "{Failure}", failure);
 
-            if (ex.InnerException != null)
-            {
-                _logger.LogError(ex.InnerException, "INNER EXCEPTION DETAILS");
-            }
+            // The automatic check fails whenever the user is offline. It tries again the next time the app starts.
+            if (!isUserWaiting) return;
 
-            // For debugging, show the full details in the message box
-            string fullErrorDetails = ex.ToString();
-            if (ex.InnerException != null)
-            {
-                fullErrorDetails += "\n\nINNER EXCEPTION:\n" + ex.InnerException.ToString();
-            }
-
-            MessageBox.Show("Error checking for updates:\n" + fullErrorDetails, 
-                "Error while Checking for Update", MessageBoxButton.OK, MessageBoxImage.Error);
+            MessageBox.Show($"{failure} Check your internet connection and try again.\n\nReason: {ex.GetBaseException().Message}",
+                "Updates", MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 #endif
     }
