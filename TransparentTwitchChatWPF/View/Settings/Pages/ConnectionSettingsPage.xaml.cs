@@ -29,12 +29,16 @@ public partial class ConnectionSettingsPage : UserControl
     public event Action<TwitchConnectionStatus> TwitchConnectionStatusChanged;
 
     private readonly ITwitchAuthService _twitchAuthService;
+    private readonly TwitchService _twitchService;
     private TwitchAPI _api;
+    private bool _isConnecting;
+    private bool _isClosed;
 
-    public ConnectionSettingsPage(ITwitchAuthService twitchAuthService)
+    public ConnectionSettingsPage(ITwitchAuthService twitchAuthService, TwitchService twitchService)
     {
         InitializeComponent();
         _twitchAuthService = twitchAuthService;
+        _twitchService = twitchService;
 
         _api = new TwitchAPI();
         _api.Settings.ClientId = "yv4bdnndvd4gwsfw7jnfixp0mnofn7";
@@ -54,7 +58,11 @@ public partial class ConnectionSettingsPage : UserControl
     /// </summary>
     public void Cleanup()
     {
-        _twitchAuthService.AccessTokenReceived -= OnAccessTokenReceived;
+        _isClosed = true;
+
+        // The user may still be logging in in the browser. btConnect_Click stops listening once that ends.
+        if (!_isConnecting)
+            _twitchAuthService.AccessTokenReceived -= OnAccessTokenReceived;
     }
 
     private async void btConnect_Click(object sender, RoutedEventArgs e)
@@ -62,6 +70,7 @@ public partial class ConnectionSettingsPage : UserControl
         // Give the user initial info and disable the button to prevent re-clicks.
         MessageBox.Show("Please check your default browser to authorize the application.", "Twitch Connection", MessageBoxButton.OK, MessageBoxImage.Information);
         btConnect.IsEnabled = false;
+        _isConnecting = true;
 
         try
         {
@@ -85,6 +94,10 @@ public partial class ConnectionSettingsPage : UserControl
         {
             // ALWAYS re-enable the button, even if an error occurred.
             btConnect.IsEnabled = true;
+            _isConnecting = false;
+
+            if (_isClosed)
+                _twitchAuthService.AccessTokenReceived -= OnAccessTokenReceived;
         }
     }
 
@@ -113,11 +126,37 @@ public partial class ConnectionSettingsPage : UserControl
 
     private void OnAccessTokenReceived(object sender, string e)
     {
+        if (_isClosed)
+        {
+            // If settings was opened again, the page in that window takes the login.
+            if (!IsSettingsWindowOpen())
+                _ = SaveLoginAfterCloseAsync(e);
+            return;
+        }
+
         App.Settings.GeneralSettings.OAuthToken = e;
         _api.Settings.AccessToken = e;
 
         _ = FetchUserDataAsync();
         _ = ValidateAuthToken(e);
+    }
+
+    private async Task SaveLoginAfterCloseAsync(string accessToken)
+    {
+        App.Settings.GeneralSettings.OAuthToken = accessToken;
+        App.Settings.Persist();
+
+        // Looks up the channel ID, and starts redemptions if they are on.
+        await _twitchService.InitializeAsync();
+
+        // Don't save if settings was opened in the meantime, it may hold changes the user hasn't saved.
+        if (!IsSettingsWindowOpen())
+            App.Settings.Persist();
+    }
+
+    private static bool IsSettingsWindowOpen()
+    {
+        return Application.Current.Windows.OfType<SettingsWindow>().Any();
     }
 
     private async Task FetchUserDataAsync()
