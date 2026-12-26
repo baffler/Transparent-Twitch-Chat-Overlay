@@ -313,7 +313,7 @@ function loadCustomFont(name) {
         link.href = `https://fonts.googleapis.com/css?family=${encodeURIComponent(fontName)}`;
         document.head.append(link);
     }
-    return fontName;
+    return CSS.supports("font-family", fontName) ? fontName : `"${fontName}"`;
 }
 
 const styleLinks = new Map();

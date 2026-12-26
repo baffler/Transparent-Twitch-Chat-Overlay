@@ -519,10 +519,10 @@ Chat = {
      
       if (typeof Chat.info.font !== 'undefined') {
         const fontValue = String(config.font); // Ensure it's a string
-        const fontIndex = parseInt(fontValue, 10);
+        const fontIndex = Number(fontValue);
 
-        // Check if the string was successfully parsed as a number AND is a valid index
-        if (!isNaN(fontIndex) && fontIndex >= 0 && fontIndex < fonts.length) {
+        // Only digits means it's an index. A custom font name can start with a number too, like "8bit Wonder"
+        if (/^\d+$/.test(fontValue) && fontIndex < fonts.length) {
             // It's a valid index, so get the font name from the array
             Chat.info.font = fontIndex;
             console.log("Chat.info.font = " + fonts[fontIndex]);
@@ -587,7 +587,7 @@ Chat = {
       }
 
       if (Chat.info.height) {
-        if (Chat.info.height > 4) Chat.info.height = 4
+        if (Chat.info.height > 5) Chat.info.height = 5
         let height = heights[Chat.info.height];
         appendCSS("height", height);
       }
@@ -739,6 +739,8 @@ Chat = {
 
   update: setInterval(function () {
     if (Chat.info.lines.length > 0) {
+      // They are added on top as one block, so the newest has to come first
+      if (Chat.info.invert) Chat.info.lines.reverse();
       var lines = Chat.info.lines.join("");
 
       if (Chat.info.animate) {
@@ -1915,6 +1917,10 @@ Chat = {
       $username.text(nick);
       if (safeColor) {
         $username.css("color", safeColor);
+      }
+      // Same as in write: the class gives the space that comes after the colon
+      if (Chat.info.hideColon && !Chat.info.center) {
+        $username.addClass("colon");
       }
       $userInfo.append($username);
 

@@ -220,6 +220,11 @@ body {
   box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
 }
 
+/* With the colon hidden, the name has the class "colon" and the message comes right after the pronoun */
+.colon + .pronoun {
+  margin-right: 0.6em;
+}
+
 /* Pronoun type gradients */
 .pronoun.hehim {
   background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
