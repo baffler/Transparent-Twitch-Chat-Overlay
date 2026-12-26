@@ -35,6 +35,11 @@ public static class AppInfo
         }
     }
 
+    /// <summary>
+    /// False when the app runs from Visual Studio or a build folder. Only an installed or portable copy can update.
+    /// </summary>
+    public static bool IsInstalled => VelopackLocator.Current?.CurrentlyInstalledVersion != null;
+
     public static bool IsPortable {
         get {
             IVelopackLocator locator = VelopackLocator.Current;

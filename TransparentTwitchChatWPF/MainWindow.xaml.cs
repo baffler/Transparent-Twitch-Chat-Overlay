@@ -1385,7 +1385,8 @@ public partial class MainWindow : Window, BrowserWindow
             //MessageBox.Show($"Failed to hide close button: {ex.Message}");
         }
 
-        if (App.Settings.GeneralSettings.CheckForUpdates
+        if (AppInfo.IsInstalled
+            && App.Settings.GeneralSettings.CheckForUpdates
             && (DateTime.Now.Date > App.Settings.GeneralSettings.LastUpdateCheck.Date))
         {
             _ = CheckForUpdateAsync();
