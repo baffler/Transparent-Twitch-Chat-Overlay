@@ -733,6 +733,8 @@ Chat = {
 
   update: setInterval(function () {
     if (Chat.info.lines.length > 0) {
+      // They are added on top as one block, so the newest has to come first
+      if (Chat.info.invert) Chat.info.lines.reverse();
       var lines = Chat.info.lines.join("");
 
       if (Chat.info.animate) {
