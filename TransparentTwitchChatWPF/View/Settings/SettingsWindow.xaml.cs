@@ -56,6 +56,9 @@ public partial class SettingsWindow : Window
 
     private async void OKButton_Click(object sender, RoutedEventArgs e)
     {
+        if (comboChatType.SelectedIndex == (int)ChatTypes.Multichat && !_chatSettingsPage.TrySaveMultichat())
+            return;
+
         App.Settings.GeneralSettings.ChatType = this.comboChatType.SelectedIndex;
 
         _generalSettingsPage.SaveValues();

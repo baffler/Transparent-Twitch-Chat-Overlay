@@ -10,6 +10,45 @@
              mc:Ignorable="d" 
              d:DesignHeight="450" d:DesignWidth="800">
     <Grid Name="chatGrid" Visibility="Visible" Grid.Row="0">
+        <ScrollViewer x:Name="multichatPanel" Visibility="Collapsed" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="20,14">
+                <TextBlock Text="Multichat" FontSize="20" FontWeight="SemiBold" Margin="0,0,0,8" />
+                <TextBlock Text="Enable the platforms you want to follow and enter their channel names."
+                           TextWrapping="Wrap" Margin="0,0,0,12" />
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Twitch.Label}" Foreground="{Binding Twitch.Color}"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <CheckBox x:Name="cbMultichatTwitch" Content="Enable Twitch" />
+                </DockPanel>
+                <TextBox x:Name="tbMultichatTwitch" MaxLength="64" AutomationProperties.Name="Twitch channel"
+                         IsEnabled="{Binding IsChecked, ElementName=cbMultichatTwitch}"
+                         Margin="0,3,0,9" HorizontalAlignment="Stretch" />
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="{Binding Kick.Label}" Foreground="{Binding Kick.Color}"
+                               VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+                    <CheckBox x:Name="cbMultichatKick" Content="Enable Kick" />
+                </DockPanel>
+                <TextBox x:Name="tbMultichatKick" MaxLength="64" AutomationProperties.Name="Kick channel"
+                         IsEnabled="{Binding IsChecked, ElementName=cbMultichatKick}"
+                         Margin="0,3,0,10" HorizontalAlignment="Stretch" />
+                <TextBlock Text="Message sound" FontWeight="SemiBold" Margin="0,0,0,3" />
+                <ComboBox x:Name="comboMultichatSound" SelectedValuePath="Tag" HorizontalAlignment="Stretch"
+                          AutomationProperties.Name="Message sound" DropDownClosed="comboMultichatSound_DropDownClosed" />
+                <CheckBox x:Name="cbMultichatFade" Content="Fade out old chat lines" Margin="0,7,0,0" />
+                <Grid Margin="0,2,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="Time in seconds" VerticalAlignment="Center" Margin="0,0,9,0" />
+                    <TextBox Grid.Column="1" x:Name="tbMultichatFadeTime" MaxLength="5" HorizontalAlignment="Stretch"
+                             AutomationProperties.Name="Fade time in seconds"
+                             IsEnabled="{Binding IsChecked, ElementName=cbMultichatFade}" />
+                </Grid>
+                <TextBlock x:Name="multichatError" Foreground="#FFFFADAD" TextWrapping="Wrap"
+                           AutomationProperties.LiveSetting="Polite" Margin="0,6,0,0" />
+            </StackPanel>
+        </ScrollViewer>
         <Grid Name="twitchPopoutChat" Visibility="Hidden">
             <DockPanel Margin="10">
                 <ui:SimpleStackPanel DockPanel.Dock="Top" Margin="10" Spacing="5">

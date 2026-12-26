@@ -1,6 +1,7 @@
 ﻿using NAudio.Wave;
 using System.Diagnostics;
 using System.IO;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -21,6 +22,7 @@ public partial class ChatSettingsPage : UserControl
     public ChatSettingsPage()
     {
         InitializeComponent();
+        multichatPanel.DataContext = App.MultichatStatus;
 
         tbPopoutCSS.SyntaxHighlighting = ICSharpCode.AvalonEdit.Highlighting.HighlightingManager.Instance.GetDefinition("CSS");
         tbCSS2.SyntaxHighlighting = ICSharpCode.AvalonEdit.Highlighting.HighlightingManager.Instance.GetDefinition("CSS");
@@ -38,6 +40,13 @@ public partial class ChatSettingsPage : UserControl
 
         this.comboChatSound2.SelectedIndex = this.comboChatSound.SelectedIndex;
 
+        var settings = App.Settings.GeneralSettings;
+        cbMultichatTwitch.IsChecked = settings.MultichatTwitchEnabled;
+        cbMultichatKick.IsChecked = settings.MultichatKickEnabled;
+        tbMultichatTwitch.Text = settings.MultichatTwitchUsername;
+        tbMultichatKick.Text = settings.MultichatKickUsername;
+        cbMultichatFade.IsChecked = settings.FadeChat;
+        tbMultichatFadeTime.Text = settings.FadeTime;
         this.tbUsername.Text = App.Settings.GeneralSettings.Username;
         this.tb_nativeChatUsername.Text = App.Settings.jChatSettings.Channel;
         this.tbUsername2.Text = App.Settings.GeneralSettings.Username;
@@ -113,6 +122,47 @@ public partial class ChatSettingsPage : UserControl
             }
         }
     }
+
+    public bool TrySaveMultichat()
+    {
+        var twitch = NormalizeChannel(tbMultichatTwitch.Text);
+        var kick = NormalizeChannel(tbMultichatKick.Text);
+        bool twitchEnabled = cbMultichatTwitch.IsChecked == true;
+        bool kickEnabled = cbMultichatKick.IsChecked == true;
+        if (twitchEnabled && !Regex.IsMatch(twitch, @"\A[a-z0-9_]{1,25}\z"))
+        {
+            multichatError.Text = "Enter the Twitch channel name, for example example_channel.";
+            tbMultichatTwitch.Focus();
+            return false;
+        }
+        if (kickEnabled && !Regex.IsMatch(kick, @"\A[a-z0-9_-]{1,64}\z"))
+        {
+            multichatError.Text = "Enter the Kick channel name, for example example-channel.";
+            tbMultichatKick.Focus();
+            return false;
+        }
+
+        bool fadeEnabled = cbMultichatFade.IsChecked == true;
+        bool validFadeTime = int.TryParse(tbMultichatFadeTime.Text, out var seconds) && seconds is >= 1 and <= 86400;
+        if (fadeEnabled && !validFadeTime)
+        {
+            multichatError.Text = "Enter a fade time between 1 and 86400 seconds.";
+            tbMultichatFadeTime.Focus();
+            return false;
+        }
+        multichatError.Text = "";
+        var settings = App.Settings.GeneralSettings;
+        settings.MultichatTwitchEnabled = twitchEnabled;
+        settings.MultichatKickEnabled = kickEnabled;
+        settings.MultichatTwitchUsername = twitch;
+        settings.MultichatKickUsername = kick;
+        settings.ChatNotificationSound = comboMultichatSound.SelectedValue as string ?? "None";
+        settings.FadeChat = fadeEnabled;
+        if (validFadeTime) settings.FadeTime = seconds.ToString();
+        return true;
+    }
+
+    private static string NormalizeChannel(string value) => value.Trim().TrimStart('@').ToLowerInvariant();
 
     public void SaveValues()
     {
@@ -256,6 +306,10 @@ public partial class ChatSettingsPage : UserControl
 
     public void LoadSoundClips()
     {
+        var currentSound = comboMultichatSound.SelectedValue as string ?? App.Settings.GeneralSettings.ChatNotificationSound;
+        comboMultichatSound.Items.Clear();
+        comboMultichatSound.Items.Add(new ComboBoxItem { Content = "None", Tag = "None" });
+        comboMultichatSound.SelectedIndex = 0;
         comboChatSound.Items.Clear();
         comboChatSound2.Items.Clear();
 
@@ -272,19 +326,22 @@ public partial class ChatSettingsPage : UserControl
         string[] filesWav = Directory.GetFiles(path, "*.wav");
         string[] filesMp3 = Directory.GetFiles(path, "*.mp3");
 
-        foreach (string file in filesWav)
+        foreach (string file in filesWav.Concat(filesMp3))
         {
             string fileName = Path.GetFileName(file);
             comboChatSound.Items.Add(new ComboBoxItem() { Content = fileName });
             comboChatSound2.Items.Add(new ComboBoxItem() { Content = fileName });
+            comboMultichatSound.Items.Add(new ComboBoxItem { Content = Path.GetFileNameWithoutExtension(file), Tag = fileName });
         }
 
-        foreach (string file in filesMp3)
-        {
-            string fileName = Path.GetFileName(file);
-            comboChatSound.Items.Add(new ComboBoxItem() { Content = fileName });
-            comboChatSound2.Items.Add(new ComboBoxItem() { Content = fileName });
-        }
+        if (comboMultichatSound.Items.OfType<ComboBoxItem>().Any(item => Equals(item.Tag, currentSound)))
+            comboMultichatSound.SelectedValue = currentSound;
+    }
+
+    private void comboMultichatSound_DropDownClosed(object sender, EventArgs e)
+    {
+        if (comboMultichatSound.SelectedValue is string sound && sound != "None")
+            PlayAudioFile(Path.Combine(GetSoundClipsFolder(), sound));
     }
 
     private void PlayAudioFile(string file)
@@ -311,6 +368,7 @@ public partial class ChatSettingsPage : UserControl
     public void ChatTypeChanged(ChatTypes chatType)
     {
         App.Settings.GeneralSettings.ChatType = (int)chatType;
+        multichatPanel.Visibility = chatType == ChatTypes.Multichat ? Visibility.Visible : Visibility.Collapsed;
 
         switch (chatType)
         {
