@@ -1910,6 +1910,10 @@ Chat = {
       if (safeColor) {
         $username.css("color", safeColor);
       }
+      // Same as in write: the class gives the space that comes after the colon
+      if (Chat.info.hideColon && !Chat.info.center) {
+        $username.addClass("colon");
+      }
       $userInfo.append($username);
 
       if (!Chat.info.hideColon || Chat.info.center) {
