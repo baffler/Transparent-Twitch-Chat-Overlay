@@ -27,6 +27,12 @@
 ## Adding widgets (subs/follows/viewer count/etc...)
 Some commonly requested features can usually be added with widgets. Please check out the wiki for an explanation on how to do this: https://github.com/baffler/Transparent-Twitch-Chat-Overlay/wiki
 
+## If the app says there's a problem with WebView2
+The app shows chat with Microsoft's WebView2. If it can't, it says why and has a button to fix it.
+* **"WebView2 needs a repair"**: Windows has it registered, but parts are missing. This can happen after a program removes Microsoft Edge. Installing it again the normal way fails with "already installed for the system", so the Repair button runs Microsoft's installer as administrator
+* **"A file is blocked or damaged"**: this is about `WebView2Loader.dll`, which comes with the app, so installing WebView2 again doesn't help. Look for it in your antivirus's history or quarantine, restore it and allow it. If it's gone, download the app again
+* If that doesn't help, click "Copy details for a bug report" and paste it into [a new issue](https://github.com/baffler/Transparent-Twitch-Chat-Overlay/issues)
+
 ## Star History
 
 <a href="https://star-history.com/#baffler/Transparent-Twitch-Chat-Overlay&Date">

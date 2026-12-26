@@ -41,7 +41,7 @@ public sealed class CrashReport
         return string.IsNullOrWhiteSpace(reason) ? cause.GetType().Name : reason.Trim();
     }
 
-    private static string GetVersions()
+    internal static string GetVersions()
     {
         string app = TryGet(() => !AppInfo.IsInstalled ? "development build"
             : AppInfo.IsPortable ? $"{AppInfo.Version} (portable)"
@@ -67,7 +67,7 @@ public sealed class CrashReport
     /// <summary>
     /// File paths often have the user's name in them, and issues are public.
     /// </summary>
-    private static string HideUserFolder(string text)
+    internal static string HideUserFolder(string text)
     {
         string folder = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
         return folder.Length == 0 ? text : text.Replace(folder, "%USERPROFILE%", StringComparison.OrdinalIgnoreCase);

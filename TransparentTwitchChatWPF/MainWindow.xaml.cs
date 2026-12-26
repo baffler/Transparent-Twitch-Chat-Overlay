@@ -153,7 +153,6 @@ public partial class MainWindow : Window, BrowserWindow
     private bool hasWebView2Runtime = false;
 
     private DispatcherTimer _timerCheckForegroundFocus;
-    private DispatcherTimer _timerCheckWebView2Install;
     private int _timerTick = 0;
 
     [DllImport("user32.dll")]
@@ -218,6 +217,7 @@ public partial class MainWindow : Window, BrowserWindow
 
         SetupOrReplaceHotkeys();
 
+        WebView2Panel.Ready += InitializeWebViewAsync;
         InitializeWebViewAsync();
     }
 
@@ -350,68 +350,6 @@ public partial class MainWindow : Window, BrowserWindow
     }
 
 
-    private void CheckWebView2Timer_Tick(object sender, EventArgs e)
-    {
-        string version = "";
-        try
-        {
-            version = CoreWebView2Environment.GetAvailableBrowserVersionString();
-        }
-        catch
-        {
-            return;
-        }
-
-        if (string.IsNullOrEmpty(version))
-            return;
-
-        InitializeWebViewAsync();
-    }
-
-    private void ShowWebViewInstallUI()
-    {
-        hasWebView2Runtime = false;
-        PlaceholderOverlay.Visibility = Visibility.Visible;
-    }
-
-    private async void InstallButton_Click(object sender, RoutedEventArgs e)
-    {
-        var installButton = sender as Button;
-        installButton.IsEnabled = false; // Disable button to prevent multiple clicks
-        installButton.Content = "Installing...";
-
-        string installerPath = Path.Combine(AppContext.BaseDirectory, "MicrosoftEdgeWebview2Setup.exe");
-        if (!File.Exists(installerPath))
-        {
-            MessageBox.Show("The WebView2 installer is missing. Please reinstall the application.", "Error");
-            return;
-        }
-
-        try
-        {
-            // Run the installer and wait for it to finish.
-            var process = Process.Start(new ProcessStartInfo(installerPath) { UseShellExecute = true });
-            await process.WaitForExitAsync();
-
-            installButton.Content = "Installation Complete";
-            PlaceHolderOverlayText.Text = "WebView2 Runtime Installed Successfully! The app will refresh automatically after installation.";
-
-            if (_timerCheckWebView2Install == null)
-            {
-                _timerCheckWebView2Install = new DispatcherTimer();
-                _timerCheckWebView2Install.Interval = TimeSpan.FromSeconds(2.5);
-                _timerCheckWebView2Install.Tick += CheckWebView2Timer_Tick;
-                _timerCheckWebView2Install.Start();
-            }
-        }
-        catch (Exception ex)
-        {
-            MessageBox.Show($"An error occurred during installation: {ex.Message}\n{ex.InnerException}", "Installation Failed");
-            installButton.IsEnabled = true;
-            installButton.Content = "Install WebView2 Runtime";
-        }
-    }
-
     private void Hyperlink_RequestNavigate(object sender, RequestNavigateEventArgs e)
     {
         ShellHelper.OpenUrl(e.Uri.AbsoluteUri);
@@ -420,32 +358,17 @@ public partial class MainWindow : Window, BrowserWindow
 
     private async void InitializeWebViewAsync()
     {
-        try
+        Exception error = WebView2Setup.FindError();
+        if (error != null)
         {
-            string version = CoreWebView2Environment.GetAvailableBrowserVersionString();
-            if (string.IsNullOrEmpty(version))
-            {
-                ShowWebViewInstallUI();
-                return;
-            }
-        }
-        catch (Exception)
-        {
-            ShowWebViewInstallUI();
+            // The panel raises Ready when it's fixed, and that comes back here.
+            hasWebView2Runtime = false;
+            WebView2Panel.Check();
+            _logger.LogWarning("WebView2 can't be used.\n{Details}", WebView2Panel.GetDetails());
             return;
         }
 
         hasWebView2Runtime = true;
-        if (_timerCheckWebView2Install != null)
-        {
-            _timerCheckWebView2Install.Stop();
-            _timerCheckWebView2Install.Tick -= CheckWebView2Timer_Tick;
-            _timerCheckWebView2Install = null;
-        }
-
-        // Make sure the placeholder overlay is hidden
-        PlaceholderOverlay.Visibility = Visibility.Collapsed;
-
         await SetupWebViewAsync();
     }
 
@@ -1244,16 +1167,8 @@ public partial class MainWindow : Window, BrowserWindow
     {
         if (!hasWebView2Runtime)
         {
-            if (
-            MessageBox.Show(
-                            "Please download and install the WebView2 Runtime to use this app.\nRestart this app after you install.",
-                            "WebView2 Runtime Required",
-                            MessageBoxButton.OK, MessageBoxImage.Error
-                            )
-                == MessageBoxResult.OK)
-            {
-                ShellHelper.OpenUrl("https://go.microsoft.com/fwlink/p/?LinkId=2124703");
-            }
+            MessageBox.Show("The settings need WebView2, and it isn't working yet. The main window shows how to fix that.",
+                "WebView2 Runtime Required", MessageBoxButton.OK, MessageBoxImage.Warning);
 
             return;
         }
