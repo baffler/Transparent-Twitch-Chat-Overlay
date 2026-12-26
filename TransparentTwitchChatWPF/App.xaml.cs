@@ -34,7 +34,13 @@ namespace TransparentTwitchChatWPF
         private static void Main(string[] args)
         {
             // Velopack needs to be able to bootstrap your application and handle updates
-            VelopackApp.Build().Run();
+            VelopackApp.Build()
+                .OnAfterUpdateFastCallback(_ =>
+                {
+                    if (AppInfo.IsPortable)
+                        PortableSettings.RescueFromReplacedVersion(AppInfo.RootDir, AppInfo.UpdaterTempDir);
+                })
+                .Run();
             
             var application = new App();
             application.InitializeComponent(); // loads App.xaml resources

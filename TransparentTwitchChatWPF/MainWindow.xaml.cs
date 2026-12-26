@@ -1445,6 +1445,8 @@ public partial class MainWindow : Window, BrowserWindow
                 // User clicked "Update Now"
                 _logger.LogInformation($"Downloading and applying update to version {newVersionStr}...");
                 await mgr.DownloadUpdatesAsync(newVersion);
+                // This ends the app without closing its windows, which is when most things are saved.
+                App.Settings.Tracker.PersistAll();
                 mgr.ApplyUpdatesAndRestart(newVersion);
             }
             else

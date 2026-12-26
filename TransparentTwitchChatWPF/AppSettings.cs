@@ -188,7 +188,7 @@ public class AppSettings
 
     public AppSettings()
         : this(AppInfo.IsPortable
-                  ? Path.Combine(AppContext.BaseDirectory, "settings")
+                  ? PortableSettings.FindFolder(AppInfo.RootDir, AppContext.BaseDirectory)
                   : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TransparentTwitchChatWPF"),
               importOldFormat: !AppInfo.IsPortable)
     {
