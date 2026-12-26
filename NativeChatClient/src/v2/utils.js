@@ -454,7 +454,10 @@ function startObservingChatContainerForLines() {
             if (node.nodeType === 1 && node.classList.contains("chat_line")) {
               // Wait a bit to ensure the element is fully rendered
               setTimeout(() => {
-                intersectionObserver.observe(node);
+                // Checked per line, because the settings arrive after the page has loaded
+                if (!Chat.info.disablePruning) {
+                  intersectionObserver.observe(node);
+                }
               }, 100);
             }
           }
@@ -509,9 +512,7 @@ function waitForChatContainerForLines(
 }
 
 window.addEventListener("load", () => {
-  if (!Chat.info.disablePruning) {
-    waitForChatContainerForLines();
-  }
+  waitForChatContainerForLines();
 });
 
 // #endregion Message Pruning
