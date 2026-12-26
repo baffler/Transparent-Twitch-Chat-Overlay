@@ -50,13 +50,12 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 2. Compare upstream against the recorded baseline.
 3. Port only the changes that make sense for TTCO.
 4. Avoid reintroducing URL-only, OBS-only, or remote-hosted assumptions.
-5. Run `npm ci` when dependencies need to be restored from the lock file.
-6. Bump `package.json` and `package-lock.json` when users should receive a new asset pack.
-7. Run `npm.cmd run build` on Windows, or `npm run build` from a non-PowerShell shell.
-8. Verify `dist/version.json` and `dist/nativechat-manifest.json`.
-9. Build the WPF app and confirm the embedded NativeChat zip is updated.
-10. Test NativeChat inside WebView2.
-11. Update this file with the new upstream baseline or reviewed date.
+5. Bump the version in `package.json` when users should receive a new asset pack.
+6. Run `npm.cmd run build` on Windows, or `npm run build` from a non-PowerShell shell.
+7. Verify `dist/version.json` and `dist/nativechat-manifest.json`.
+8. Build the WPF app and confirm the embedded NativeChat zip is updated.
+9. Test NativeChat inside WebView2.
+10. Update this file with the new upstream baseline or reviewed date.
 
 ## Intentional Divergences
 
@@ -70,6 +69,7 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - Bundled versions: jQuery 4.1.0, Twemoji script 17.0.2 (emoji images still load from jsDelivr), and the fonts in `src/fonts/webfonts`. jQuery 4 needs quoted attribute selectors, such as `[data-id="..."]`.
 - Since 1.0.8 chat says why it isn't working: `ShowChatProblem` in `src/v2/utils.js` covers a missing or wrong channel, no connection, and startup errors. The app covers missing, mismatched, or unresponsive chat files. New failure paths should show a message too.
 - Since 1.0.9 the settings page (`src/index.html`) is TTCO's own Appearance page, not Cyan Chat's website. Its preview loads the style files in `src/v2/styles` and follows `Chat.load` and `Chat.write`, so a style change there shows up in both. The URL generator, Coloris and the page's own copies of the chat styles are gone.
+- Since 1.0.11 there is no webpack and there are no npm packages. `build.js` copies the pages and the files they link to, plus `src/v2/styles` and `src/fonts/webfonts`, into `dist`. A file the chat loads by name from anywhere else must be added there.
 - `dist` isn't in git. After pulling or changing the client, run `npm run build` here before building the app. The app build stops if `dist` is a different version than `package.json`.
 
 ## License Notes
