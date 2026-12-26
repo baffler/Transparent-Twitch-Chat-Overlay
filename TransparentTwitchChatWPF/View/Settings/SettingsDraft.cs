@@ -500,6 +500,18 @@ public class SettingsDraft : INotifyPropertyChanged
         _settings.Persist();
     }
 
+    /// <summary>
+    /// Saves the channel someone entered in the first-run setup. Custom URL can't show a channel, so that changes to NativeChat.
+    /// </summary>
+    public static void SaveChannel(AppSettings settings, string channel)
+    {
+        var draft = new SettingsDraft(settings);
+        if (draft.IsCustomUrl)
+            draft.ChatType = ChatTypes.NativeChat;
+        draft.Channel = channel;
+        draft.Save();
+    }
+
     private static void Write<T>(T loaded, T now, Action<T> write)
     {
         if (!EqualityComparer<T>.Default.Equals(loaded, now))

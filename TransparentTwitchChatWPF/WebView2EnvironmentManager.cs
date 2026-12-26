@@ -28,4 +28,12 @@ public static class WebView2EnvironmentManager
 
         return _environmentTask;
     }
+
+    /// <summary>
+    /// Makes the next call create a new environment. Use this when the browser couldn't start.
+    /// </summary>
+    public static void Reset()
+    {
+        _environmentTask = null;
+    }
 }

@@ -186,6 +186,18 @@ public class AppSettings
         this.jChatSettings.BlockedUsers = string.Join(",", list.Cast<string>()).ToLowerInvariant();
     }
 
+    /// <summary>
+    /// False if the selected chat type has nothing to show yet: no channel, or no address for Custom URL.
+    /// </summary>
+    public bool IsChatSetUp => (ChatTypes)this.GeneralSettings.ChatType switch
+    {
+        ChatTypes.CustomURL => !string.IsNullOrWhiteSpace(this.GeneralSettings.CustomURL),
+        // NativeChat has its own channel, and uses the other one if that's empty.
+        ChatTypes.NativeChat => !string.IsNullOrWhiteSpace(this.jChatSettings.Channel) ||
+                                !string.IsNullOrWhiteSpace(this.GeneralSettings.Username),
+        _ => !string.IsNullOrWhiteSpace(this.GeneralSettings.Username)
+    };
+
     public AppSettings()
         : this(AppInfo.IsPortable
                   ? PortableSettings.FindFolder(AppInfo.RootDir, AppContext.BaseDirectory)
@@ -351,6 +363,7 @@ public class GeneralSettings
     public Hotkey BringToTopHotkey { get; set; } = new Hotkey(Key.F8, ModifierKeys.Control | ModifierKeys.Alt);
     public bool AllowMultipleInstances { get; set; } = false;
     public string NativeChatVersion { get; set; } = string.Empty;
+    public bool ShowTips { get; set; } = false; // turned on by the first setup, and off once the user is done with the tips
     public int SettingsVersion { get; set; } = 0; // 0 = written before versioning; see AppSettings.CurrentSettingsVersion
 }
 
