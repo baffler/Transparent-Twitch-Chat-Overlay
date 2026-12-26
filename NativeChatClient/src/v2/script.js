@@ -581,7 +581,7 @@ Chat = {
       }
 
       if (Chat.info.height) {
-        if (Chat.info.height > 4) Chat.info.height = 4
+        if (Chat.info.height > 5) Chat.info.height = 5
         let height = heights[Chat.info.height];
         appendCSS("height", height);
       }
