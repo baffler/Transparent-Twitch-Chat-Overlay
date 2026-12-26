@@ -1,6 +1,7 @@
-name: Create Velopack Release
+name: Create release draft
 
-# This workflow runs when a new tag is pushed that starts with 'v'
+# Runs when a tag like v1.2.0 is pushed. It makes a draft release, and users aren't offered the update
+# until you publish that draft on GitHub.
 on:
   push:
     tags:
@@ -8,46 +9,30 @@ on:
 
 jobs:
   build-and-pack:
-    # Use the latest Windows runner
     runs-on: windows-latest
     # To allow github to upload the release files
     permissions:
       contents: write
 
     steps:
-      # 1. Check out the code from the repository
       - name: Checkout code
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
-      # 2. Set up the .NET SDK on the runner
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.0.x' # Use the .NET version your project needs
 
-      # 3. Restore project's dependencies
-      - name: Restore dependencies
-        run: dotnet restore
+      # Same version as on the PC that releases are tested on
+      - name: Install vpk
+        run: dotnet tool install -g vpk --version 1.2.161
 
-      # 4. Build application for release
-      - name: Build and publish application
-        run: dotnet publish -c Release -o publish -r win-x64 --self-contained true
-        
-      # 5. Get the version number from the Git tag
-      - name: Get version from tag
-        id: get-version
-        run: |
-            $version = "${{ github.ref_name }}".Substring(1)
-            echo "version=$version" >> $env:GITHUB_OUTPUT
-        shell: pwsh
+      # The same script that builds a release on a PC. It gets the tag without the "v".
+      - name: Build and package
+        run: ./publish.ps1 -Version "${{ github.ref_name }}".Substring(1)
 
-      # 6. Download, Pack, and Upload with Velopack
-      - name: Create and Upload Velopack Release
-        run: |
-          dotnet tool install -g vpk
-          vpk download github --repoUrl https://github.com/${{ github.repository }}
-          vpk pack -u TransparentTwitchChat -v ${{ steps.get-version.outputs.version }} --packDir publish --mainExe TransparentTwitchChatWPF.exe
-          vpk upload github --repoUrl https://github.com/${{ github.repository }} --publish --releaseName "Release v${{ steps.get-version.outputs.version }}" --tag ${{ github.ref_name }} --token ${{ secrets.GITHUB_TOKEN }}
-        shell: pwsh
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Test
+        run: dotnet test TransparentTwitchChatWPF.Tests -c Release
+
+      - name: Upload as a draft release
+        run: vpk upload github --repoUrl https://github.com/${{ github.repository }} --releaseName "${{ github.ref_name }}" --tag ${{ github.ref_name }} --token ${{ secrets.GITHUB_TOKEN }}
