@@ -190,22 +190,25 @@ public class AppSettings
         : this(AppInfo.IsPortable
                   ? PortableSettings.FindFolder(AppInfo.RootDir, AppContext.BaseDirectory)
                   : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "TransparentTwitchChatWPF"),
-              importOldFormat: !AppInfo.IsPortable)
+              importOldFormat: !AppInfo.IsPortable,
+              // Only v1.0.4 used this folder, because it was named after the app's title.
+              v104Folder: Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Transparent Twitch Chat"))
     {
     }
 
-    public AppSettings(string userDataFolder, bool importOldFormat)
+    public AppSettings(string userDataFolder, bool importOldFormat, string v104Folder = null)
     {
         UserDataFolder = userDataFolder;
         Tracker = new Tracker(new JsonFileStore(UserDataFolder));
 
         // Attempt to migrate settings from the old format.
-        this.GeneralSettings = (importOldFormat ? SettingsMigrator.AttemptMigration(this.Tracker) : null)
-            ?? new GeneralSettings();
+        GeneralSettings imported = importOldFormat ? SettingsMigrator.AttemptMigration(this.Tracker, v104Folder) : null;
+        this.GeneralSettings = imported ?? new GeneralSettings();
         this.jChatSettings = new jChatConfig();
 
         // Checked here because UserDataFolder differs for portable installs.
         _hadExistingSettings =
+            imported != null ||
             File.Exists(Path.Combine(UserDataFolder, "AppSettings.json")) ||
             File.Exists(Path.Combine(UserDataFolder, "GeneralSettings_MainWindow.json"));
     }

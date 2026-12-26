@@ -18,7 +18,7 @@ public static class SettingsMigrator
         public JToken Value { get; set; } // Use JToken to handle any value type
     }
 
-    public static GeneralSettings AttemptMigration(Tracker tracker)
+    public static GeneralSettings AttemptMigration(Tracker tracker, string v104Folder = null)
     {
         string DataFolder = (tracker.Store as Jot.Storage.JsonFileStore).FolderPath;
 
@@ -32,6 +32,14 @@ public static class SettingsMigrator
         if (File.Exists(newSettingsPath))
         {
             return null; // Indicates no migration is needed
+        }
+
+        // v1.0.4 kept them in a folder of its own. Someone who skipped that version, or went back, has newer ones here.
+        if (v104Folder != null)
+        {
+            string v104Path = Path.Combine(v104Folder, "GeneralSettings_MainWindow.json");
+            if (File.Exists(v104Path) && File.GetLastWriteTimeUtc(v104Path) > File.GetLastWriteTimeUtc(oldSettingsPath))
+                oldSettingsPath = v104Path;
         }
 
         // 2. If old settings don't exist, do nothing.

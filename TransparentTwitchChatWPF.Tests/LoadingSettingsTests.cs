@@ -165,4 +165,38 @@ public class LoadingSettingsTests
         Assert.AreEqual((int)ChatTypes.TwitchPopout, settings.GeneralSettings.ChatType);
         Assert.AreEqual("troll", settings.jChatSettings.BlockedUsers);
     }
+
+    [TestMethod]
+    [DataRow(false, false, "from104")] // only v1.0.4
+    [DataRow(true, false, "from104")]  // v1.0.3 or older, then v1.0.4
+    [DataRow(true, true, "older")]     // the other folder was used last
+    public void ImportsFromTheFolderOfV104(bool hasOlder, bool olderIsNewest, string expected)
+    {
+        using var folder = new SettingsFolder();
+        using var v104 = new SettingsFolder();
+        const string name = "GeneralSettings_MainWindow.json";
+        v104.WriteFile("""[ { "Name": "Username", "Value": "from104" }, { "Name": "ChatType", "Value": 2 } ]""", name);
+        if (hasOlder)
+        {
+            folder.WriteFile("""[ { "Name": "Username", "Value": "older" }, { "Name": "ChatType", "Value": 2 } ]""", name);
+            File.SetLastWriteTimeUtc(Path.Combine(folder.Folder, name), DateTime.UtcNow.AddDays(olderIsNewest ? 1 : -1));
+        }
+
+        AppSettings settings = Open();
+
+        Assert.AreEqual(expected, settings.GeneralSettings.Username);
+        Assert.AreEqual((int)ChatTypes.CustomURL, settings.GeneralSettings.ChatType);
+
+        // Imported once. After that, the app's own file counts.
+        settings.GeneralSettings.Username = "changed";
+        settings.Persist();
+        Assert.AreEqual("changed", Open().GeneralSettings.Username);
+
+        AppSettings Open()
+        {
+            var opened = new AppSettings(folder.Folder, importOldFormat: true, v104.Folder);
+            opened.Load();
+            return opened;
+        }
+    }
 }
