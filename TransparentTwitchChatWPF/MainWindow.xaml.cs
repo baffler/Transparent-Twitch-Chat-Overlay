@@ -199,6 +199,8 @@ public partial class MainWindow : Window, BrowserWindow
 
         _currentChat = new CustomURLChat(ChatTypes.CustomURL); // TODO: initializing here needed?
 
+        InitializeGettingStarted();
+
         Growl.GrowlMessageRequested += HandleGrowlMessage;
 
         App.Settings.Tracker.Configure<MainWindow>()
@@ -248,6 +250,8 @@ public partial class MainWindow : Window, BrowserWindow
         menuItemToggleInteractable.Header = "Toggle Interactable";
         menuItemBringToTop.Header = "Bring to Top";
 
+        bool canToggleBorders = false;
+
         if (App.Settings.GeneralSettings.ToggleBordersHotkey != null)
         {
             if (App.Settings.GeneralSettings.ToggleBordersHotkey.Key != Key.None)
@@ -261,6 +265,7 @@ public partial class MainWindow : Window, BrowserWindow
                         OnHotKeyToggleBorders);
 
                     menuItemToggleBorders.Header = $"Toggle Borders ({App.Settings.GeneralSettings.ToggleBordersHotkey.ToString()})";
+                    canToggleBorders = true;
                 }
                 catch (Exception)
                 { }
@@ -303,6 +308,12 @@ public partial class MainWindow : Window, BrowserWindow
                 { }
             }
         }
+
+        Hotkey bordersHotkey = App.Settings.GeneralSettings.ToggleBordersHotkey;
+        TipsBar.SetWaysBack(
+            bordersHotkey?.Key == Key.None ? null : bordersHotkey,
+            canToggleBorders,
+            canStartAgain: !App.Settings.GeneralSettings.AllowMultipleInstances);
     }
 
     private void OnHotKeyToggleInteraction(object sender, HotkeyEventArgs e)
@@ -450,23 +461,9 @@ public partial class MainWindow : Window, BrowserWindow
             _logger.LogError(ex, "Failed to ensure NativeChat files are present.");
         }
 
-        // Create and configure.
-        webView = new WebView2
-        {
-            DefaultBackgroundColor = System.Drawing.Color.Transparent
-        };
+        await CreateWebViewAsync();
 
-        CoreWebView2Environment cwv2Environment = await WebView2EnvironmentManager.GetEnvironmentAsync();
-
-        // Add to visual tree.
-        Grid.SetRow(webView, 1);
-        Grid.SetRowSpan(webView, 1);
-        Grid.SetZIndex(webView, 0);
-        this.mainWindowGrid.Children.Add(webView);
-
-        // Initialize and subscribe to events.
-        await webView.EnsureCoreWebView2Async(cwv2Environment);
-
+        // Subscribe to events.
         webView.CoreWebView2InitializationCompleted += webView_CoreWebView2InitializationCompleted;
         webView.NavigationCompleted += webView_NavigationCompleted;
         webView.WebMessageReceived += webView_WebMessageReceived;
@@ -486,6 +483,48 @@ public partial class MainWindow : Window, BrowserWindow
         InitializeWindowProperties();
 
         SetupChatProvider();
+    }
+
+    /// <summary>
+    /// Adds the browser to the window and waits until it's ready.
+    /// If the app was just closed, the old browser can still be closing too, and until it's gone a new one can't use the same folder.
+    /// </summary>
+    private async Task CreateWebViewAsync()
+    {
+        const int errorBusy = unchecked((int)0x800700AA);
+        const int maxAttempts = 20;
+
+        for (int attempt = 1; ; attempt++)
+        {
+            webView = new WebView2
+            {
+                DefaultBackgroundColor = System.Drawing.Color.Transparent
+            };
+
+            // Add to visual tree.
+            Grid.SetRow(webView, 1);
+            Grid.SetRowSpan(webView, 1);
+            Grid.SetZIndex(webView, 0);
+            this.mainWindowGrid.Children.Add(webView);
+
+            if (attempt > 1)
+                await Task.Delay(TimeSpan.FromSeconds(0.5));
+
+            try
+            {
+                await webView.EnsureCoreWebView2Async(await WebView2EnvironmentManager.GetEnvironmentAsync());
+                return;
+            }
+            catch (COMException ex) when (ex.HResult == errorBusy && attempt < maxAttempts)
+            {
+                _logger.LogWarning("The browser's folder is still in use (attempt {Attempt}).", attempt);
+
+                // Neither the control nor the environment can be used again after this.
+                this.mainWindowGrid.Children.Remove(webView);
+                webView.Dispose();
+                WebView2EnvironmentManager.Reset();
+            }
+        }
     }
 
     private void ApplyVirtualHostMappings(CoreWebView2 core)
@@ -581,7 +620,10 @@ public partial class MainWindow : Window, BrowserWindow
     {
         // Check if the command is our special "show window" command
         if (args.Length > 0 && args[0] == IpcManager.ShowWindowCommand) {
-            Title = "[MainWindow]";
+            // The user started the app again, probably because they can't find or click it.
+            // With multiple instances allowed they just wanted another one, so leave this one the way it is.
+            if (!App.Settings.GeneralSettings.AllowMultipleInstances)
+                BringBackFromOverlay();
             CheckForegroundWindow();
             return;
         }
@@ -607,6 +649,20 @@ public partial class MainWindow : Window, BrowserWindow
                     break;
             }
         }
+    }
+
+    /// <summary>
+    /// Makes sure the window is on screen and can be clicked, whatever state it's in.
+    /// </summary>
+    private void BringBackFromOverlay()
+    {
+        if (webView == null) return; // Still starting, so nothing is hidden yet
+
+        if (WindowState == WindowState.Minimized)
+            WindowState = WindowState.Normal;
+
+        if (_hiddenBorders || CurrentDisplayMode == WindowDisplayMode.Overlay)
+            DrawBordersForAllWindows();
     }
 
     public void SetInteractable(bool interactable)
@@ -659,12 +715,12 @@ public partial class MainWindow : Window, BrowserWindow
 
         this.AppTitleBar.Visibility = Visibility.Visible;
         this.FooterBar.Visibility = Visibility.Visible;
-        this.webView.SetValue(Grid.RowSpanProperty, 1);
         this.BorderBrush = Brushes.Black;
         this.BorderThickness = this.borderThickness;
         this.ResizeMode = ResizeMode.CanResizeWithGrip;
 
         _hiddenBorders = false;
+        OnBordersShown();
 
         this.Topmost = false;
         this.Activate();
@@ -688,7 +744,6 @@ public partial class MainWindow : Window, BrowserWindow
 
         this.AppTitleBar.Visibility = Visibility.Collapsed;
         this.FooterBar.Visibility = Visibility.Collapsed;
-        this.webView.SetValue(Grid.RowSpanProperty, 2);
         this.BorderBrush = Brushes.Transparent;
         this.BorderThickness = this.noBorderThickness;
         this.ResizeMode = System.Windows.ResizeMode.NoResize;
@@ -697,6 +752,7 @@ public partial class MainWindow : Window, BrowserWindow
         this.Background = Brushes.Transparent;
 
         _hiddenBorders = true;
+        OnBordersHidden();
 
         this.Topmost = false;
         this.Activate();
@@ -744,54 +800,6 @@ public partial class MainWindow : Window, BrowserWindow
         this.Top = 10;
         this.Height = 500;
         this.Width = 320;
-    }
-
-    public async Task ClearWebViewCache()
-    {
-        // Ensure the CoreWebView2 has been initialized
-        if (this.webView != null && this.webView.CoreWebView2 != null)
-        {
-            // Clear the browser cache. You can add other data types to clear if needed.
-            await this.webView.CoreWebView2.Profile.ClearBrowsingDataAsync();
-        }
-    }
-
-    private async void NavigateToUrl(string url)
-    {
-        try
-        {
-            await this.ClearWebViewCache();
-            this.webView.CoreWebView2.Navigate(url);
-        }
-        catch (Exception ex)
-        {
-            string urlStatus = string.IsNullOrEmpty(url) ? "<Empty>" : url;
-            _logger.LogError(ex, "Failed to navigate to custom chat URL: " + urlStatus);
-            MessageBox.Show($"Cannot navigate to that URL.\nError:{ex.Message}\nUrl: '{urlStatus}'", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-    }
-
-    private void SetChatAddress(string chatChannel)
-    {
-        string username = chatChannel;
-        if (chatChannel.Contains("/"))
-            username = chatChannel.Split('/').Last();
-
-        string fade = App.Settings.GeneralSettings.FadeTime;
-        if (!App.Settings.GeneralSettings.FadeChat) { fade = "false"; }
-
-        string theme = string.Empty;
-        if ((App.Settings.GeneralSettings.ThemeIndex >= 0) && (App.Settings.GeneralSettings.ThemeIndex < KapChat.Themes.Count))
-            theme = KapChat.Themes[App.Settings.GeneralSettings.ThemeIndex];
-
-        string url = @"https://nightdev.com/hosted/obschat/?";
-        url += @"theme=" + theme;
-        url += @"&channel=" + username;
-        url += @"&fade=" + fade;
-        url += @"&bot_activity=" + (!App.Settings.GeneralSettings.BlockBotActivity).ToString();
-        url += @"&prevent_clipping=false";
-
-        NavigateToUrl(url);
     }
 
     public void ShowInputFadeDialogBox()
@@ -914,12 +922,11 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void webView_NavigationStarting(object sender, CoreWebView2NavigationStartingEventArgs e)
     {
-        // In NativeChat mode the main view should only ever show NativeChat (or the local repair page).
+        // In NativeChat mode the main view should only ever show NativeChat (or a page the app generates itself).
         // Anything else would receive the messages meant for NativeChat, so send it to the browser.
         if (App.Settings.GeneralSettings.ChatType != (int)ChatTypes.NativeChat ||
             OverlayPathHelper.IsNativeChatUri(e.Uri) ||
-            IsLocalHostPage(e.Uri) ||
-            string.Equals(e.Uri, new Uri(LocalHtmlHelper.GetIndexHtmlPath()).AbsoluteUri, StringComparison.OrdinalIgnoreCase))
+            IsLocalHostPage(e.Uri))
         {
             _currentNavigationId = e.NavigationId;
             _nativeChatReady = false;
@@ -932,7 +939,7 @@ public partial class MainWindow : Window, BrowserWindow
         ShellHelper.OpenWebLinkFromPage(e.Uri);
     }
 
-    // Pages the app generates itself with NavigateToString (e.g. the repair prompt).
+    // Pages the app generates itself with NavigateToString (e.g. the repair prompt), and the empty page behind the setup panel.
     private static bool IsLocalHostPage(string uri)
     {
         return uri.StartsWith("about:", StringComparison.OrdinalIgnoreCase) ||
@@ -975,6 +982,10 @@ public partial class MainWindow : Window, BrowserWindow
         }
 
         Console.WriteLine("Navigation completed: " + e.HttpStatusCode);
+
+        // Only the empty page behind the setup panel, so there's no chat to configure.
+        if (_isChatMissing)
+            return;
 
         // Set UI-specific properties
         this.webView.Dispatcher.Invoke(() => SetZoomFactor(App.Settings.GeneralSettings.ZoomLevel));
@@ -1229,7 +1240,7 @@ public partial class MainWindow : Window, BrowserWindow
         return path;
     }
 
-    private void ShowSettingsWindow()
+    private void ShowSettingsWindow(bool showOverlayPage = false)
     {
         if (!hasWebView2Runtime)
         {
@@ -1252,6 +1263,8 @@ public partial class MainWindow : Window, BrowserWindow
         {
             if (_settingsDialog.WindowState == WindowState.Minimized)
                 _settingsDialog.WindowState = WindowState.Normal;
+            if (showOverlayPage)
+                _settingsDialog.ShowOverlayPage();
             _settingsDialog.Activate();
             return;
         }
@@ -1271,6 +1284,8 @@ public partial class MainWindow : Window, BrowserWindow
             _settingsDialog.Actions.RestoreChatFiles = RestoreNativeChatFiles;
             _settingsDialog.Actions.OpenSettingsFolder = OpenSettingsFolder;
             _settingsDialog.Actions.FindPatternProblem = FindPatternProblemAsync;
+            if (showOverlayPage)
+                _settingsDialog.ShowOverlayPage();
             saved = _settingsDialog.ShowDialog() == true;
         }
         finally
@@ -1290,6 +1305,10 @@ public partial class MainWindow : Window, BrowserWindow
         // If redemptions were just turned on, they start once the chat has loaded.
         if (hadRedemptions && !settings.RedemptionsEnabled)
             _twitchService.DisableEventSub();
+
+        // The browser is still starting. It uses the new settings once it's ready.
+        if (this.webView?.CoreWebView2 == null)
+            return;
 
         // This also applies the zoom.
         SetupChatProvider();
@@ -1517,7 +1536,12 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void SetupChatProvider()
     {
-        string localIndex = LocalHtmlHelper.GetIndexHtmlPath();
+        if (!App.Settings.IsChatSetUp)
+        {
+            ShowSetup();
+            return;
+        }
+
         bool success = false;
         try
         {
@@ -1556,11 +1580,10 @@ public partial class MainWindow : Window, BrowserWindow
             MessageBox.Show("An unexpected error occurred: " + ex.Message, "Error", MessageBoxButton.OK, MessageBoxImage.Error);
         }
 
-        if (!success)
-        {
-            // If we failed to navigate, load the local index file
-            NavigateToUrl(new Uri(localIndex).AbsoluteUri);
-        }
+        if (success)
+            CloseSetup();
+        else
+            ShowSetup();
     }
 
     private void MenuItem_SettingsClick(object sender, RoutedEventArgs e)

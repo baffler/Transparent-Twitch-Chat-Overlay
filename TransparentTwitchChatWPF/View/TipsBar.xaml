@@ -1,0 +1,148 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.TipsBar"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="White" FontSize="13">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Settings/SettingsStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+
+            <Style x:Key="TipIcon" TargetType="TextBlock">
+                <Setter Property="FontFamily" Value="Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="14" />
+                <Setter Property="Margin" Value="0,5,10,0" />
+            </Style>
+            <Style x:Key="TipName" TargetType="TextBlock">
+                <Setter Property="FontWeight" Value="SemiBold" />
+                <Setter Property="Margin" Value="0,3,12,3" />
+            </Style>
+            <Style x:Key="TipText" TargetType="TextBlock">
+                <Setter Property="Foreground" Value="{StaticResource SettingsNoteText}" />
+                <Setter Property="TextWrapping" Value="Wrap" />
+                <Setter Property="Margin" Value="0,3" />
+                <Setter Property="Grid.Column" Value="2" />
+            </Style>
+
+            <!-- A hotkey, drawn as the keys to press. -->
+            <Style x:Key="Keys" TargetType="ItemsControl">
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="ItemsPanel">
+                    <Setter.Value>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Setter Property="ItemTemplate">
+                    <Setter.Value>
+                        <DataTemplate>
+                            <Border Background="#444" BorderBrush="#666" BorderThickness="1,1,1,2" CornerRadius="3" Padding="5,0" Margin="0,1,4,1">
+                                <TextBlock Text="{Binding}" FontSize="11" Foreground="White" />
+                            </Border>
+                        </DataTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+
+    <Border Background="{StaticResource SettingsRowBackground}">
+        <Grid>
+            <!-- How to use the overlay. Shown while the borders are visible. Keep each tip to one short line. -->
+            <ScrollViewer x:Name="Tips" VerticalScrollBarVisibility="Auto">
+                <StackPanel Margin="14,8,6,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Style="{StaticResource TipIcon}" Text="&#xE7C2;" />
+                        <TextBlock Grid.Column="1" Style="{StaticResource TipName}" Text="Move" />
+                        <!-- The triangle stands for the grip in the corner of the window, the only place to resize it. -->
+                        <TextBlock Style="{StaticResource TipText}" Text="Drag the top bar, &#x25E2; to resize"
+                                   AutomationProperties.Name="Drag the top bar, or the bottom-right corner to resize" />
+
+                        <!-- The same icon as the menu button. -->
+                        <TextBlock Grid.Row="1" Style="{StaticResource TipIcon}" Text="&#xE700;" />
+                        <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource TipName}" Text="Menu" />
+                        <TextBlock Grid.Row="1" Style="{StaticResource TipText}" Text="Settings, zoom and widgets" />
+
+                        <TextBlock Grid.Row="2" Style="{StaticResource TipIcon}" Text="&#xE7FC;" />
+                        <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource TipName}" Text="Game" />
+                        <TextBlock Grid.Row="2" Style="{StaticResource TipText}" Text="Use borderless or windowed" />
+
+                        <Button Grid.Column="3" Grid.RowSpan="2" VerticalAlignment="Top" Background="Transparent" Padding="8" Click="Close_Click"
+                                ToolTip="Close" AutomationProperties.Name="Close the tips">
+                            <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="11" />
+                        </Button>
+                    </Grid>
+
+                    <Grid Margin="0,8,8,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+
+                        <Button Click="HideBorders_Click" Style="{StaticResource AccentButtonStyle}" AutomationProperties.Name="Hide borders">
+                            <StackPanel Orientation="Horizontal">
+                                <!-- The same icon as the button at the top of the window, so it's easy to find again. -->
+                                <Grid Width="12" Height="12" Margin="0,0,8,0" VerticalAlignment="Center">
+                                    <Ellipse Stroke="White" StrokeThickness="1.5" />
+                                    <Line X1="1" Y1="1" X2="11" Y2="11" Stroke="White" StrokeThickness="1.5" />
+                                </Grid>
+                                <TextBlock Text="Hide borders" />
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel x:Name="HotkeyInfo" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Show them again" FontSize="11" Foreground="{StaticResource SettingsNoteText}" />
+                            <ItemsControl x:Name="HotkeyKeys" Style="{StaticResource Keys}" />
+                        </StackPanel>
+                        <StackPanel x:Name="HotkeyProblem" Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed">
+                            <TextBlock x:Name="HotkeyProblemText" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource SettingsErrorText}" />
+                            <TextBlock FontSize="12">
+                                <Hyperlink Click="PickHotkey_Click">Pick a hotkey</Hyperlink>
+                            </TextBlock>
+                        </StackPanel>
+                    </Grid>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- Shown for a moment after the borders were hidden from the tips. The window is click-through then, so nothing here can be clicked. -->
+            <Grid x:Name="Reminder" Visibility="Collapsed">
+                <StackPanel Margin="14,9,14,12">
+                    <TextBlock Text="Clicks now go to your game" FontWeight="SemiBold" TextWrapping="Wrap" />
+                    <TextBlock Text="Bring the borders back:" Margin="0,2,0,5" TextWrapping="Wrap" Foreground="{StaticResource SettingsNoteText}" />
+                    <WrapPanel>
+                        <StackPanel x:Name="ReminderHotkey" Orientation="Horizontal">
+                            <ItemsControl x:Name="ReminderKeys" Style="{StaticResource Keys}" />
+                            <TextBlock Text="or" Margin="2,0,6,0" Foreground="{StaticResource SettingsNoteText}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="right-click" />
+                            <Image Source="/icons/twitch_chat2.ico" Width="16" Height="16" Margin="5,0" VerticalAlignment="Center"
+                                   RenderOptions.BitmapScalingMode="HighQuality" AutomationProperties.Name="the app's icon" />
+                            <TextBlock Text="by the clock" />
+                        </StackPanel>
+                        <TextBlock x:Name="ReminderStartAgain" Text=", or start the app again" />
+                    </WrapPanel>
+                </StackPanel>
+                <!-- Runs out, to show that this goes away by itself. -->
+                <Rectangle x:Name="TimeLeft" Height="2" VerticalAlignment="Bottom" Fill="{DynamicResource SystemControlHighlightAccentBrush}">
+                    <Rectangle.RenderTransform>
+                        <ScaleTransform x:Name="TimeLeftScale" />
+                    </Rectangle.RenderTransform>
+                </Rectangle>
+            </Grid>
+        </Grid>
+    </Border>
+</UserControl>

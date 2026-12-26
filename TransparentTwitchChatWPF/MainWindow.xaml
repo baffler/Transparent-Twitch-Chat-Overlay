@@ -5,6 +5,7 @@
         xmlns:tb="http://www.hardcodet.net/taskbar"
         xmlns:ui="http://schemas.modernwpf.com/2019"
         xmlns:local="clr-namespace:TransparentTwitchChatWPF"
+        xmlns:view="clr-namespace:TransparentTwitchChatWPF.View"
         ui:WindowHelper.UseModernWindowStyle="True"
         ui:ThemeManager.RequestedTheme="Dark"
         ui:TitleBar.ExtendViewIntoTitleBar="True"
@@ -30,6 +31,7 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
                 <RowDefinition Height="18"/>
             </Grid.RowDefinitions>
 
@@ -47,6 +49,7 @@
                         <Separator />
                         <MenuItem Header="Dev Tools" Click="MenuItem_DevToolsClick" />
                         <MenuItem Header="Settings" Click="MenuItem_SettingsClick" />
+                        <MenuItem Header="How to Use" Click="MenuItem_HowToUse" />
                         <Separator />
                         <MenuItem Header="Reset Window" Click="MenuItem_ResetWindowClick" />
                         <Separator />
@@ -69,6 +72,7 @@
                 <ui:SimpleStackPanel Grid.Column="0" Orientation="Horizontal">
                     <ui:TitleBarButton
                         x:Name="btnSettings"
+                        ToolTip="Menu" AutomationProperties.Name="Menu"
                         MouseRightButtonUp="btnSettings_MouseRightButtonUp"
                         Click="btnSettings_Click">
                         <ui:TitleBarButton.ContextMenu>
@@ -87,6 +91,7 @@
                                     <MenuItem Header="Reset" Click="MenuItem_ResetOpacity" />
                                 </MenuItem>
                                 <MenuItem Header="Settings" Click="MenuItem_ShowSettings" />
+                                <MenuItem Header="How to Use" Click="MenuItem_HowToUse" />
                                 <MenuItem Header="Dev Tools" Click="MenuItem_DevToolsClick" />
                                 <Separator />
                                 <MenuItem x:Name="menuItemToggleInteractable" Header="Toggle Interactable" Click="MenuItem_ToggleInteractable" />
@@ -104,6 +109,7 @@
                     </ui:TitleBarButton>
                     <ui:TitleBarButton
                         x:Name="btnHide"
+                        ToolTip="Hide borders" AutomationProperties.Name="Hide borders"
                         Click="btnHide_Click">
                         <Grid>
                             <Ellipse
@@ -128,6 +134,8 @@
             </Grid>
 
             <Border Grid.Row="1" Name="overlay" Background="black" Opacity="0.01" Panel.ZIndex="1"/>
+            <view:SetupPanel x:Name="SetupPanel" Grid.Row="1" Panel.ZIndex="2" Visibility="Collapsed" />
+            <view:TipsBar x:Name="TipsBar" Grid.Row="2" Visibility="Collapsed" />
             <Border Name="FooterBar" Grid.Row="3" Opacity="0.1" Panel.ZIndex="2" Background="Black" />
 
             <Grid x:Name="PlaceholderOverlay" Background="#80000000" Visibility="Collapsed">

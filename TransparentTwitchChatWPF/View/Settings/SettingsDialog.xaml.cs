@@ -29,6 +29,7 @@ public partial class SettingsDialog : Window
     private readonly ChatPage _chatPage;
     private readonly AppearancePage _appearancePage;
     private readonly FiltersPage _filtersPage;
+    private readonly OverlayPage _overlayPage;
     private readonly SoundsPage _soundsPage;
     private bool _isClosed;
 
@@ -43,6 +44,7 @@ public partial class SettingsDialog : Window
         _chatPage = new ChatPage(_draft, twitchAccount);
         _appearancePage = new AppearancePage(_draft);
         _filtersPage = new FiltersPage(_draft, pattern => Actions.FindPatternProblem(pattern));
+        _overlayPage = new OverlayPage(_draft);
         _soundsPage = new SoundsPage(_draft);
 
         // Icons are from Segoe MDL2 Assets, which comes with Windows 10 and 11.
@@ -51,7 +53,7 @@ public partial class SettingsDialog : Window
             new SidebarItem("Chat", "\uE8BD", _chatPage),
             new SidebarItem("Appearance", "\uE790", _appearancePage),
             new SidebarItem("Filters", "\uE71C", _filtersPage),
-            new SidebarItem("Overlay", "\uE7F4", new OverlayPage(_draft)),
+            new SidebarItem("Overlay", "\uE7F4", _overlayPage),
             new SidebarItem("Sounds", "\uE767", _soundsPage),
             new SidebarItem("Widgets", "\uE74C", widgetPage),
             new SidebarItem("App", "\uE713", new AppPage(_draft, Actions))
@@ -63,6 +65,8 @@ public partial class SettingsDialog : Window
     {
         PageHost.Content = (Sidebar.SelectedItem as SidebarItem)?.Page;
     }
+
+    public void ShowOverlayPage() => ShowPage(_overlayPage);
 
     private void ShowPage(UserControl page)
     {

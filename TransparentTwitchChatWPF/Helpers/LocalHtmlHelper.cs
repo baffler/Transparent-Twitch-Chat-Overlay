@@ -10,11 +10,6 @@ namespace TransparentTwitchChatWPF.Helpers
         private static readonly string BrowserBasePath = Path.Combine(
             AppContext.BaseDirectory, "browser");
         
-        public static string GetIndexHtmlPath()
-        {
-            return Path.Combine(BrowserBasePath, "index.html");
-        }
-        
         public static string GetJChatIndexPath()
         {
             return Path.Combine(BrowserBasePath, "jchat.html");

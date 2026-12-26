@@ -1,0 +1,31 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.SetupPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.modernwpf.com/2019"
+             Foreground="White" IsVisibleChanged="SetupPanel_IsVisibleChanged">
+    <UserControl.Resources>
+        <ResourceDictionary Source="Settings/SettingsStyles.xaml" />
+    </UserControl.Resources>
+
+    <ScrollViewer Background="{StaticResource SettingsWindowBackground}" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="320" Margin="24,16" VerticalAlignment="Center">
+            <Image Source="/icons/twitch_chat2.ico" Width="48" Height="48" RenderOptions.BitmapScalingMode="HighQuality" />
+            <TextBlock Text="Whose chat do you want to see?" Margin="0,12,0,0" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+            <TextBlock Text="No Twitch login needed" Margin="0,4,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                       Foreground="{StaticResource SettingsNoteText}" />
+
+            <TextBox x:Name="ChannelBox" Margin="0,20,0,0" ui:ControlHelper.PlaceholderText="Twitch channel name"
+                     AutomationProperties.Name="Twitch channel name"
+                     TextChanged="ChannelBox_TextChanged" KeyDown="ChannelBox_KeyDown" />
+            <TextBlock x:Name="ProblemText" Margin="0,6,0,0" TextWrapping="Wrap" Visibility="Collapsed"
+                       Foreground="{StaticResource SettingsErrorText}" AutomationProperties.LiveSetting="Assertive" />
+
+            <Button Content="Show chat" Margin="0,8,0,0" HorizontalAlignment="Stretch" Click="ShowChat_Click"
+                    Style="{StaticResource AccentButtonStyle}" />
+
+            <TextBlock Margin="0,20,0,0" FontSize="12" TextWrapping="Wrap" TextAlignment="Center">
+                <Hyperlink Click="OtherPage_Click">Show a different page instead</Hyperlink>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
