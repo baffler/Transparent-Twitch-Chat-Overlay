@@ -133,6 +133,7 @@ using System.Windows.Threading;
 using TransparentTwitchChatWPF.ChatProviders;
 using TransparentTwitchChatWPF.Twitch;
 using TransparentTwitchChatWPF.Utils;
+using TransparentTwitchChatWPF.View.Settings;
 using TransparentTwitchChatWPF.View;
 using Velopack;
 using static System.Windows.Forms.VisualStyles.VisualStyleElement.Window;
@@ -169,6 +170,9 @@ public partial class MainWindow : Window, BrowserWindow
     List<BrowserWindow> windows = new List<BrowserWindow>();
     private Chat _currentChat;
     private Button _closeButton;
+
+    // Set while the settings window is open.
+    private SettingsDialog _settingsDialog;
 
     private bool _isShowingRepairPrompt = false;
 
@@ -211,7 +215,6 @@ public partial class MainWindow : Window, BrowserWindow
         _timerCheckForegroundFocus.Start();
 
         SetupOrReplaceHotkeys();
-        //SettingsWindow.SettingsWindowActive += OnSettingsWindowActive;
 
         InitializeWebViewAsync();
     }
@@ -1190,43 +1193,10 @@ public partial class MainWindow : Window, BrowserWindow
         ShellHelper.OpenFolder(folderPath);
     }
 
-    public void CreateNewWindow(string URL, string displayName, string CustomCSS, bool allowInteraction)
-    {
-        if (string.IsNullOrEmpty(URL))
-        {
-            MessageBox.Show("Empty or Invalid URL.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-            return;
-        }
-
-        if (App.Settings.GeneralSettings.CustomWindows.Contains(URL))
-        {
-            MessageBox.Show("That URL already exists as a window.", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-        }
-        else
-        {
-            App.Settings.GeneralSettings.CustomWindows.Add(URL);
-            Debug.WriteLine("Creating new window with URL: " + URL);
-            Debug.WriteLine("Custom CSS: " + CustomCSS);
-            OpenNewCustomWindow(URL, displayName, CustomCSS, allowInteraction);
-        }
-    }
-
-    private void CreateNewWindowDialog(Window? owner = null)
-    {
-        if (!hasWebView2Runtime) return;
-        Input_Custom inputDialog = new Input_Custom();
-        inputDialog.Owner = owner;
-
-        if (inputDialog.ShowDialog() == true)
-        {
-            CreateNewWindow(inputDialog.Url, inputDialog.DisplayName, inputDialog.CustomCSS, inputDialog.AllowInteraction);
-        }
-    }
-
     private void MenuItem_ClickNewWindow(object sender, RoutedEventArgs e)
     {
         if (!hasWebView2Runtime) return;
-        CreateNewWindowDialog();
+        AddWidget(owner: null);
     }
 
     private string GetSoundClipsFolder()
@@ -1277,82 +1247,85 @@ public partial class MainWindow : Window, BrowserWindow
             return;
         }
 
-        // Disable hotkeys while settings window is open
-        HotkeyManager.Current.IsEnabled = false;
-
-        var settingsWindow = _serviceProvider.GetRequiredService<SettingsWindow>();
-
-        settingsWindow.CreateWidgetRequested += (window) => {
-            CreateNewWindowDialog(window);
-        };
-
-        settingsWindow.CheckForUpdateRequested += () => {
-            _ = CheckForUpdateAsync(notifyIfNoUpdate: true, settingsWindow);
-        };
-
-        settingsWindow.RestoreNativeChatDefaultsRequested += RestoreNativeChatFiles;
-
-        // Settings were saved
-        if (settingsWindow.ShowDialog() == true)
+        // The tray icon and the jump list can ask for the window again while it's open.
+        if (_settingsDialog != null)
         {
-            if (Enum.IsDefined(typeof(ChatTypes), App.Settings.GeneralSettings.ChatType))
-            {
-                var chatType = (ChatTypes)App.Settings.GeneralSettings.ChatType;
+            if (_settingsDialog.WindowState == WindowState.Minimized)
+                _settingsDialog.WindowState = WindowState.Normal;
+            _settingsDialog.Activate();
+            return;
+        }
 
-                SetupChatProvider();
+        bool saved;
+        bool hadRedemptions = App.Settings.GeneralSettings.RedemptionsEnabled;
 
-                /*
-                if (!App.Settings.GeneralSettings.RedemptionsEnabled)
-                                _twitchService.DisableEventSub(); 
-                if (App.Settings.GeneralSettings.ChatNotificationSound.ToLower() == "none")
-                    this.jsCallbackFunctions.MediaFile = string.Empty;
-                else
-                {
-                    string file = Path.Combine(GetSoundClipsFolder(), App.Settings.GeneralSettings.ChatNotificationSound);
-                    if (File.Exists(file))
-                    {
-                        this.jsCallbackFunctions.OnAudioDeviceChanged();
-                        this.jsCallbackFunctions.MediaFile = file;
-                    }
-                    else
-                    {
-                        this.jsCallbackFunctions.MediaFile = string.Empty;
-                    }
-                }*/
-            }
+        // Windows doesn't pass registered hotkeys on, so the settings window couldn't see them being pressed.
+        HotkeyManager.Current.Remove("ToggleBorders");
+        HotkeyManager.Current.Remove("ToggleInteraction");
+        HotkeyManager.Current.Remove("BringToTopTimer");
 
-            this.taskbarControl.Visibility = Visibility.Visible;
-            this.ShowInTaskbar = !App.Settings.GeneralSettings.HideTaskbarIcon;
-
-            if (!this._hiddenBorders)
-            {
-                this.webView.Focusable = true;
-                if (App.Settings.GeneralSettings.AllowInteraction)
-                    SetInteractable(true);
-            }
-
+        try
+        {
+            _settingsDialog = _serviceProvider.GetRequiredService<SettingsDialog>();
+            _settingsDialog.Actions.CheckForUpdates = owner => CheckForUpdateAsync(notifyIfNoUpdate: true, owner);
+            _settingsDialog.Actions.RestoreChatFiles = RestoreNativeChatFiles;
+            _settingsDialog.Actions.OpenSettingsFolder = OpenSettingsFolder;
+            _settingsDialog.Actions.FindPatternProblem = FindPatternProblemAsync;
+            saved = _settingsDialog.ShowDialog() == true;
+        }
+        finally
+        {
+            _settingsDialog = null;
             SetupOrReplaceHotkeys();
-            HotkeyManager.Current.IsEnabled = true;
         }
-        else // Cancel changes and revert settings back
+
+        if (saved)
+            ApplySavedSettings(hadRedemptions);
+    }
+
+    private void ApplySavedSettings(bool hadRedemptions)
+    {
+        GeneralSettings settings = App.Settings.GeneralSettings;
+
+        // If redemptions were just turned on, they start once the chat has loaded.
+        if (hadRedemptions && !settings.RedemptionsEnabled)
+            _twitchService.DisableEventSub();
+
+        // This also applies the zoom.
+        SetupChatProvider();
+
+        this.jsCallbackFunctions.OnAudioDeviceChanged();
+        LoadNotificationSound();
+
+        this.cOpacity = settings.OpacityLevel;
+        SetBackgroundOpacity(this.cOpacity);
+
+        this.taskbarControl.Visibility = Visibility.Visible;
+        this.ShowInTaskbar = !settings.HideTaskbarIcon;
+
+        if (!this._hiddenBorders)
         {
-            App.Settings.RevertChanges();
-            HotkeyManager.Current.IsEnabled = true;
+            this.webView.Focusable = true;
+            if (settings.AllowInteraction)
+                SetInteractable(true);
         }
     }
 
-    private void OpenNewCustomWindow(string URL, string displayName, string CustomCSS, bool allowInteraction)
+    /// <summary>
+    /// Returns why the browser doesn't accept a regular expression, an empty text if it does, or null if it can't be asked.
+    /// </summary>
+    private async Task<string> FindPatternProblemAsync(string pattern)
     {
-        CustomWindow newWindow = new CustomWindow(this, URL, displayName, CustomCSS, allowInteraction);
-        windows.Add(newWindow);
-        newWindow.Show();
-    }
-
-    public void RemoveCustomWindow(string url)
-    {
-        if (App.Settings.GeneralSettings.CustomWindows.Contains(url))
+        try
         {
-            App.Settings.GeneralSettings.CustomWindows.Remove(url);
+            string result = await webView.CoreWebView2.ExecuteScriptAsync(
+                $"(() => {{ try {{ new RegExp({JsonSerializer.Serialize(pattern)}); return ''; }} catch (e) {{ return e.message; }} }})()");
+            return JsonSerializer.Deserialize<string>(result);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Could not check the pattern: {ex.Message}");
+            return null;
         }
     }
 
@@ -1518,28 +1491,27 @@ public partial class MainWindow : Window, BrowserWindow
             App.Settings.GeneralSettings.ZoomLevel = 1;
 
         webView.DefaultBackgroundColor = System.Drawing.Color.Transparent;
-        SetBackgroundOpacity(App.Settings.GeneralSettings.OpacityLevel);
+        this.cOpacity = App.Settings.GeneralSettings.OpacityLevel;
+        SetBackgroundOpacity(this.cOpacity);
 
-        // Setup Notification Sound
-        if (App.Settings.GeneralSettings.ChatNotificationSound.ToLower() != "none")
-        {
-            string file = Path.Combine(GetSoundClipsFolder(), App.Settings.GeneralSettings.ChatNotificationSound);
-            this.jsCallbackFunctions.MediaFile = File.Exists(file) ? file : string.Empty;
-        }
+        LoadNotificationSound();
 
         // Open any custom windows
-        if (App.Settings.GeneralSettings.CustomWindows != null)
-        {
-            // Using default values for CustomWindows, but it will load them from the settings once opened
-            foreach (string url in App.Settings.GeneralSettings.CustomWindows)
-                OpenNewCustomWindow(url, "", "", false);
-        }
+        OpenSavedWidgets();
 
         // TODO: Temporary, remove this later on
         if (App.Settings.GeneralSettings.jChatURL.ToLower().Contains("giambaj.it"))
         {
             App.Settings.GeneralSettings.jChatURL = string.Empty;
         }
+    }
+
+    private void LoadNotificationSound()
+    {
+        string sound = App.Settings.GeneralSettings.ChatNotificationSound;
+        string file = Path.Combine(GetSoundClipsFolder(), sound);
+        bool isOn = !sound.Equals("none", StringComparison.OrdinalIgnoreCase) && File.Exists(file);
+        this.jsCallbackFunctions.MediaFile = isOn ? file : string.Empty;
     }
 
     private void SetupChatProvider()

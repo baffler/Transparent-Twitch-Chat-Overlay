@@ -1,4 +1,3 @@
-let startTime = null;
 const TIMEOUT_LIMIT = 5000; // Maximum wait time in milliseconds
 const POLL_INTERVAL = 100; // Poll interval in milliseconds
 const SYNC_DELAY = 50; // Delay before synchronizing in milliseconds
@@ -90,7 +89,8 @@ function startObservingChatContainer() {
                     for (const node of mutation.addedNodes) {
                         if (node.nodeType === 1 && node.classList.contains("chat_line")) {
                             const emotes = Array.from(node.querySelectorAll(".emote"));
-                            if (emotes.length > 1) {
+                            // Checked per line, because the settings arrive after the page has loaded
+                            if (!Chat.info.disableSync && emotes.length > 1) {
                                 setupAndSynchronizeAnimations(emotes);
                             }
                         }
@@ -125,10 +125,5 @@ function waitForChatContainer(
 }
 
 window.addEventListener("load", () => {
-    if (!Chat.info.disableSync) {
-        waitForChatContainer();
-
-        // Set startTime for animations
-        startTime = performance.now();
-    }
+    waitForChatContainer();
 });

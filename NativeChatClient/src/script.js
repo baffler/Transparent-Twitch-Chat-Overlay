@@ -1,1368 +1,348 @@
-function initializePreview() {
-    sizeUpdate();
-    heightUpdate();
-    fontUpdate();
-    strokeUpdate();
-    weightUpdate();
-    shadowUpdate();
-    badgesUpdate();
-    paintsUpdate();
-    colonUpdate();
-    capsUpdate();
-    smsUpdate();
-    centerUpdate();
-    bigEmoteUpdate();
-    pronounsUpdate();
-}
+// The Appearance page of the app's settings window. AppearanceSettingsPage.xaml.cs defines window.appSettings
+// before the page loads, and reads the result with getSettingsData() when the user saves.
+// The name lists (fonts, sizes, ...) come from v2/settings.js, and the preview loads the chat's own style files.
 
-function populateFormFromSettings(settings) {
-    if (!settings) {
-        console.error("No settings object provided from host.");
-        return;
-    }
-
-    // --- Populate Text Inputs ---
-    $channel.val(settings.channel);
-    $regex.val(settings.regex);
-    $blockedUsers.val(settings.blockedUsers);
-    $messageImage.val(settings.messageImage);
-
-    // --- Populate Dropdowns ---
-    $size.val(settings.size);
-    $emoteScale.val(settings.emoteScale);
-    $scale.val(settings.scale);
-    $height.val(settings.height);
-    $stroke.val(settings.stroke);
-    $weight.val(settings.weight);
-    $shadow.val(settings.shadow);
-    $pronounColorMode.val(settings.pronounColorMode);
-
-    // Built-in fonts are saved as their index in the list, custom fonts as their name
-    const savedFont = settings.font || "0";
-    if (/^\d+$/.test(savedFont) && Number(savedFont) < fonts.indexOf("Custom")) {
-        $font.val(savedFont);
-        $custom_font.val("");
-    } else {
-        $font.val(fonts.indexOf("Custom"));
-        $custom_font.val(savedFont);
-    }
-
-    // Colors are saved as null when their mode isn't in use, so keep the defaults then
-    setPronounColorInput("single", 1, settings.pronounSingleColor1);
-    setPronounColorInput("single", 2, settings.pronounSingleColor2);
-    try {
-        Object.entries(JSON.parse(settings.pronounCustomColors) || {}).forEach(([type, colors]) => {
-            setPronounColorInput(type, 1, colors.color1);
-            setPronounColorInput(type, 2, colors.color2);
-        });
-    } catch (e) {
-        console.warn("Ignoring unreadable custom pronoun colors:", e);
-    }
-
-    // --- Populate Checkboxes ---
-    $animate.prop('checked', settings.animate);
-    $bots.prop('checked', settings.showBots);
-    $commands.prop('checked', settings.hideCommands);
-    $fade_bool.prop('checked', settings.fade > 0);
-    if (settings.fade > 0) {
-        $fade.val(settings.fade);
-    }
-    $readable.prop('checked', settings.readable);
-    $badges.prop('checked', settings.hideBadges);
-    $paints.prop('checked', settings.hidePaints);
-    $pronouns.prop('checked', settings.showPronouns);
-    $colon.prop('checked', settings.hideColon);
-    $small_caps.prop('checked', settings.smallCaps);
-    $invert.prop('checked', settings.invert);
-    $bigEmotes.prop('checked', settings.bigSoloEmotes);
-    $center.prop('checked', settings.center);
-    $sms.prop('checked', settings.sms);
-    $sync.prop('checked', settings.disableSync);
-    $pruning.prop('checked', settings.disablePruning);
-
-    // --- Finally, update the entire preview to reflect the new values ---
-    initializePreview();
-}
-
-function setPronounColorInput(type, number, color) {
-    const input = document.querySelector(`input[name="pronoun_${type}_color${number}"]`);
-    if (!input || !color) return;
-
-    input.value = color;
-    // Lets the color picker update its swatch
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-}
-
-function fadeOption(event) {
-    if ($fade_bool.is(":checked")) {
-        // Show fade seconds input with a smooth transition
-        $fade.removeClass("hidden").css({
-            'opacity': 0,
-            'transform': 'translateY(-5px)'
-        }).animate({
-            'opacity': 1,
-            'transform': 'translateY(0)'
-        }, 300);
-        
-        $fade_seconds.removeClass("hidden").css({
-            'opacity': 0
-        }).animate({
-            'opacity': 1
-        }, 300);
-    } else {
-        // Hide fade seconds with a smooth transition
-        $fade.animate({
-            'opacity': 0,
-            'transform': 'translateY(-5px)'
-        }, 300, function() {
-            $(this).addClass("hidden");
-        });
-        
-        $fade_seconds.animate({
-            'opacity': 0
-        }, 300, function() {
-            $(this).addClass("hidden");
-        });
-    }
-}
-
-// New Popup Manager
-const popup = {
-    elements: {
-        overlay: document.getElementById('popupOverlay'),
-        container: document.getElementById('popupContainer'),
-        title: document.getElementById('popupTitle'),
-        content: document.getElementById('popupContent'),
-        closeBtn: document.getElementById('popupClose')
-    },
-    
-    // Configuration for different popups
-    types: {
-        'emote-sync': {
-            title: 'Emote Sync',
-            contentId: 'emote-sync-content'
-        },
-        'message-pruning': {
-            title: 'Message Pruning',
-            contentId: 'message-pruning-content'
-        },
-        'sms-theme': {
-            title: 'SMS Theme',
-            contentId: 'sms-theme-content'
-        }
-    },
-    
-    // Open popup with specific type
-    open: function(type) {
-        if (!this.types[type]) return;
-        
-        // Set popup content
-        this.elements.title.textContent = this.types[type].title;
-        const contentTemplate = document.getElementById(this.types[type].contentId);
-        
-        if (contentTemplate) {
-            this.elements.content.innerHTML = contentTemplate.innerHTML;
-        }
-        
-        // Show and animate popup
-        this.elements.overlay.classList.add('active');
-        
-        // Delay the container animation slightly for a nicer effect
-        setTimeout(() => {
-            this.elements.container.classList.add('active');
-        }, 50);
-    },
-    
-    // Close popup
-    close: function() {
-        this.elements.container.classList.remove('active');
-        
-        // Wait for animation to finish before hiding the overlay
-        setTimeout(() => {
-            this.elements.overlay.classList.remove('active');
-        }, 300);
-    },
-    
-    // Initialize the popup system
-    init: function() {
-        // Close button click
-        this.elements.closeBtn.addEventListener('click', () => this.close());
-        
-        // Click outside to close
-        this.elements.overlay.addEventListener('click', (e) => {
-            if (e.target === this.elements.overlay) {
-                this.close();
-            }
-        });
-        
-        // Escape key to close
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && this.elements.overlay.classList.contains('active')) {
-                this.close();
-            }
-        });
-    }
+// The defaults of jChatConfig in the app, for settings saved before one of these existed
+const defaults = {
+    channel: null, showBots: false, hideCommands: false, regex: "", blockedUsers: "",
+    size: 1, font: "0", shadow: 0, stroke: 0, weight: 4, height: 3, emoteScale: 1, scale: 1, fade: 360,
+    hideBadges: false, hidePaints: false, readable: false, hideColon: false,
+    showPronouns: false, pronounColorMode: "default",
+    pronounSingleColor1: "#a8edea", pronounSingleColor2: "#fed6e3", pronounCustomColors: "{}",
+    animate: false, invert: false, bigSoloEmotes: false, smallCaps: false,
+    center: false, sms: false, messageImage: "",
+    disableSync: false, disablePruning: false
 };
 
-// Initialize popup when DOM is ready
-document.addEventListener('DOMContentLoaded', function() {
-    popup.init();
-    initializeAnimations();
-    setupFormTransition();
-    setupThemeToggle();
-    generateCustomPronounColorInputs();
-    // Add responsive layout handling
-    adjustFormLayout();
-    window.addEventListener('resize', adjustFormLayout);
-
-    Coloris({
-      el: '.coloris',
-      swatches: [
-        '#264653',
-        '#2a9d8f',
-        '#e9c46a',
-        '#f4a261',
-        '#e76f51',
-        '#d62828',
-        '#023e8a',
-        '#0077b6',
-        '#0096c7',
-        '#00b4d8',
-        '#48cae4'
-      ]
-    });
-
-    /** Instances **/
-
-    // Extract unique colors from pronoun defaults
-    const pronounColors = [
-      "#4facfe", "#00f2fe", "#ff9a9e", "#fecfef", "#a8edea", "#fed6e3",
-      "#fee140", "#a8caba", "#8a74ae", "#667eea", "#9f5edf", "#ffeef1",
-      "#f093fb", "#7cc2ff", "#43e97b", "#38f9d7", "#fa709a", "#9d64d6",
-      "#f5576c"
-    ];
-
-    Coloris.setInstance('.instance1', {
-      theme: 'pill',
-      themeMode: 'dark',
-      alpha: false,
-      swatches: pronounColors
-    });
-
-    // Initialize pronoun settings
-    pronounsUpdate();
-  
-    // Ensure form elements have consistent height
-    document.querySelectorAll('select, input[type="text"]').forEach(el => {
-        el.style.height = '42px';
-    });
-    
-    // Initial application of styles
-    //applyStyles("size", sizes[2]);
-
-    // Check if settings were injected from the C# host
-    if (window.appSettings) {
-        populateFormFromSettings(window.appSettings);
-    }
-
-    initializePreview();
-});
-
-document.querySelectorAll('[data-popup]').forEach(link => {
-    link.addEventListener('click', event => {
-        event.preventDefault();
-        popup.open(link.dataset.popup);
-    });
-});
-
-function sizeUpdate(event) {
-    let scale = $emoteScale.val();
-    let size;
-    if (scale === "1") {
-        size = sizes[Number($size.val()) - 1];
-    } else if (scale === "2") {
-        size = sizes_ES2[Number($size.val()) - 1];
-    } else if (scale === "3") {
-        size = sizes_ES3[Number($size.val()) - 1];
-    } else {
-        console.log("Invalid scale value:", scale);
-    }
-    applyStyles("size", size);
-}
-
-function heightUpdate(event) {
-    let height = heights[Number($height.val())];
-    let $chatline = $("#example .chat_line");
-    $chatline.css("line-height", height);
-}
-
-const toTitleCase = (phrase) => {
-    return phrase
-        .toLowerCase()
-        .split(' ')
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-        .join(' ');
-};
-
-function fontUpdate(event) {
-    let font = fonts[Number($font.val())];
-    console.log("Font:", font);
-    if (font !== "Custom") {
-        $custom_font.prop("disabled", true);
-        $example.css("font-family", font);
-    } else {
-        $custom_font.prop("disabled", false);
-        if ($custom_font.val() == "") {
-            console.log("Custom font is empty");
-            return;
-        }
-        console.log("Custom font is not empty");
-        const fontName = toTitleCase($custom_font.val());
-        const link = document.createElement('link');
-        link.rel = 'stylesheet';
-        link.href = `https://fonts.googleapis.com/css?family=${fontName}`;
-        document.head.appendChild(link);
-        $example.css("font-family", fontName);
-    }
-}
-
-function customFontUpdate(event) {
-    if ($custom_font.val() == "") {
-        $example.css("font-family", "");
-        console.log("Custom font is empty");
-        return;
-    }
-    console.log("Custom font is not empty");
-    removeCSS("font");
-    const fontName = toTitleCase($custom_font.val());
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css?family=${fontName}`;
-    document.head.appendChild(link);
-    $example.css("font-family", fontName);
-}
-
-function strokeUpdate(event) {
-    if ($stroke.val() == "0") removeStyles("stroke");
-    else {
-        strokeNum = Number($stroke.val()) - 1;
-        if (strokeNum > strokes.Length) {
-            strokeNum = strokes.Length;
-        }
-        let stroke = strokes[strokeNum];
-        applyStyles("stroke", stroke);
-    }
-}
-
-function weightUpdate(event) {
-    weightNum = Number($weight.val()) - 1;
-    if (weightNum > weights.Length) {
-        weightNum = weights.Length;
-    }
-    let weight = weights[weightNum];
-    applyStyles("weight", weight);
-}
-
-function shadowUpdate(event) {
-    $chatLine = $("#example .chat_line");
-    if ($shadow.val() == "0") {
-        $chatLine.css("filter", "unset");
-    } else {
-        let shadow = shadows[Number($shadow.val()) - 1];
-        $chatLine.css("filter", shadow);
-    }
-}
-
-function badgesUpdate(event) {
-    if ($badges.is(":checked")) {
-        $('img[class="badge"]').addClass("hidden");
-    } else {
-        $('img[class="badge hidden"]').removeClass("hidden");
-    }
-}
-
-function paintsUpdate(event) {
-    if ($paints.is(":checked")) {
-        $('span[class="nick paint"]').addClass("nopaint");
-        $('span[class="mention paint"]').addClass("nopaint");
-    } else {
-        $('span[class="nick paint nopaint"]').removeClass("nopaint");
-        $('span[class="mention paint nopaint"]').removeClass("nopaint");
-    }
-}
-
-function colonUpdate(event) {
-    if ($center.is(":checked")) {
-        $('span[class="nick paint colon"]').removeClass("colon");
-        $('span[class="nick colon"]').removeClass("colon");
-        $('span[class="colon"]').css("display", "none");
-        return;
-    }
-    if ($colon.is(":checked")) {
-        $('span[class="colon"]').css("display", "none");
-        $('span[class="nick paint"]').addClass("colon");
-        $('span[class="nick"]').addClass("colon");
-    } else {
-        $('span[class="colon"]').css("display", "inline");
-        $('span[class="nick paint colon"]').removeClass("colon");
-        $('span[class="nick colon"]').removeClass("colon");
-    }
-}
-
-function capsUpdate(event) {
-    if ($small_caps.is(":checked")) {
-        $example.css("font-variant", "small-caps");
-    } else {
-        $example.css("font-variant", "normal");
-    }
-}
-
-function applyPreviewSMSTheme() {
-    // Apply colors to the preview elements
-    $("#example .chat_line").each(function() {
-        const $chatLine = $(this);
-        const $userInfo = $chatLine.find('.user_info');
-        const $message = $chatLine.find('.message');
-        const $nick = $userInfo.find('.nick');
-        
-        // Get user color
-        let color = $nick.css('color');
-        
-        // If color is transparent, try to get color from next nick element
-        if (color === 'transparent' || color === 'rgba(0, 0, 0, 0)') {
-            const $nextNick = $nick.next('.nick');
-            if ($nextNick.length) {
-            color = $nextNick.css('color');
-            }
-        }
-
-        var colorIsReadable = tinycolor.isReadable("#ffffff", tinycolor(color), {});
-        var darkerColor = tinycolor(color);
-        while (!colorIsReadable) {
-            darkerColor = darkerColor.darken(5);
-            colorIsReadable = tinycolor.isReadable("#ffffff", darkerColor, {});
-        }
-        
-        // Create desaturated background for message
-        const hsl = tinycolor(color).toHsl();
-        hsl.s = 0.5;
-        hsl.l = 0.9;
-        const lightColor = tinycolor(hsl).toString();
-        
-        // Apply styles
-        $userInfo.css('backgroundColor', darkerColor);
-        $message.css('backgroundColor', lightColor);
-        $message[0].style.setProperty('--arrow-color', lightColor);
-
-        emotes = $messageImage.val().split(",");
-        if (emotes.length == 0) {
-            emotes = ["https://cdn.7tv.app/emote/01GAZ199Z8000FEWHS6AT5QZV0/4x.webp"];
-        }
-        emote = emotes[Math.floor(Math.random() * emotes.length)];
-        
-        // Add example message image
-        if (!$message.find('.message-image').length) {
-            const imageUrl = emote || 'https://cdn.7tv.app/emote/01GAZ199Z8000FEWHS6AT5QZV0/4x.webp';
-            const $img = $('<img>', {
-                src: imageUrl,
-                class: 'message-image',
-                alt: ''
-            });
-            $message.append($img);
-        }
-    });
-
-    applyStyles("variant_sms", sms);
-}
-
-// Remove SMS theme from preview
-function removePreviewSMSTheme() {
-    removeStyles("variant_sms");
-    $("#example .chat_line").each(function() {
-        const $chatLine = $(this);
-        const $userInfo = $chatLine.find('.user_info');
-        const $message = $chatLine.find('.message');
-        const $nick = $userInfo.find('.nick');
-        $userInfo.css('backgroundColor', '');
-        $message.css('backgroundColor', '');
-        $message[0].style.setProperty('--arrow-color', '');
-    });
-    
-    // Remove images
-    $("#example .message-image").remove();
-}
-
-function smsUpdate(event) {
-    if ($sms.is(":checked")) {
-        // Disable center option 
-        $center.prop("disabled", true);
-        if ($center.is(":checked")) {
-            $center.prop("checked", false);
-            removeStyles("variant_center");
-        }
-
-        // Disable paints and force them off for SMS theme
-        $paints.prop("disabled", true);
-        $paints.prop("checked", true);
-        paintsUpdate();
-        
-        // Disable colon option and force it off
-        $colon.prop("disabled", true);
-        $colon.prop("checked", false);
-        colonUpdate();
-        
-        // Disable invert option and ensure it's off
-        $invert.prop("disabled", true);
-        $invert.prop("checked", false);
-        
-        // Disable stroke and set to 0
-        $stroke.prop("disabled", true);
-        $stroke.val("0");
-        strokeUpdate();
-        
-        // Disable shadow and set to 0
-        $shadow.prop("disabled", true);
-        $shadow.val("0");
-        shadowUpdate();
-        
-        // Apply SMS styling to preview
-        applyPreviewSMSTheme();
-        
-        // Preserve pronouns if they were enabled
-        if ($pronouns.is(":checked")) {
-            addPronounsToPreview();
-        }
-    } else {
-        // The SMS theme forces paints off, so only undo that when it was on.
-        // Otherwise this would clear the user's own choice every time the page loads.
-        if ($paints.prop("disabled")) {
-            $paints.prop("checked", false);
-        }
-
-        $center.prop("disabled", false);
-        $paints.prop("disabled", false);
-        $colon.prop("disabled", false);
-        $invert.prop("disabled", false);
-        $stroke.prop("disabled", false);
-        $shadow.prop("disabled", false);
-        paintsUpdate();
-
-        // Enable center option
-        $center.prop("disabled", false);
-        
-        // Remove SMS styling from preview
-        removePreviewSMSTheme();
-        
-        // Preserve pronouns if they were enabled
-        if ($pronouns.is(":checked")) {
-            addPronounsToPreview();
-        }
-    }
-}
-
-function centerUpdate(event) {
-    if ($center.is(":checked")) {
-        // Disable SMS option
-        $sms.prop("disabled", true);
-        if ($sms.is(":checked")) {
-            $sms.prop("checked", false);
-            $(".message-image-field").slideUp();
-            removePreviewSMSTheme();
-        }
-        
-        colonUpdate();
-        $('span[class="colon"]').css("display", "none");
-        applyStyles("variant_center", 
-            ".message { width: 45%; display: block; padding-left: 1em; }\n" +
-            ".user_info { width: 50%; text-align: right; }\n" +
-            ".nick { text-overflow: ellipsis; overflow: hidden; max-width: 60%; display: inline-block; white-space: nowrap; padding-left: 5px; vertical-align: bottom; }\n" +
-            ".colon { display: none; }\n" +
-            ".chat_line { display: flex; }\n" +
-            ".message .emote { vertical-align: top; }"
-        );
-        
-        // Preserve pronouns if they were enabled
-        if ($pronouns.is(":checked")) {
-            addPronounsToPreview();
-        }
-    } else {
-        // Enable SMS option
-        $sms.prop("disabled", false);
-        
-        removeStyles("variant_center");
-        $('span[class="colon"]').css("display", "inline");
-        colonUpdate();
-        
-        // Preserve pronouns if they were enabled
-        if ($pronouns.is(":checked")) {
-            addPronounsToPreview();
-        }
-    }
-}
-
-function bigEmoteUpdate(event) {
-    // look for all items with the class should-be-big and add the classes emote-only and large-emote
-    if ($bigEmotes.is(":checked")) {
-        $(".should-be-big").addClass("emote-only large-emote");
-        $(".should-be-big").removeClass("emote");
-    } else {
-        $(".should-be-big").removeClass("emote-only large-emote");
-        $(".should-be-big").addClass("emote");
-    }
-}
-
-function resetForm(event) {
-    $channel.val("");
-    $regex.val("");
-    $blockedUsers.val("");
-    $size.val("3");
-    $emoteScale.val("1");
-    $scale.val("1");
-    $font.val("0");
-    $height.val("4");
-    $stroke.val("0");
-    $weight.val("4");
-    $shadow.val("0");
-    $bots.prop("checked", false);
-    $commands.prop("checked", false);
-    $badges.prop("checked", false);
-    $paints.prop("checked", false);
-    $colon.prop("checked", false);
-    $animate.prop("checked", true);
-    $fade_bool.prop("checked", false);
-    $fade.addClass("hidden");
-    $fade_seconds.addClass("hidden");
-    $fade.val("30");
-    $small_caps.prop("checked", false);
-    $invert.prop("checked", false);
-    $center.prop("checked", false);
-    $readable.prop("checked", true);
-    $sync.prop("checked", false);
-    $pruning.prop("checked", false);
-    $pronouns.prop("checked", false);
-    $pronounColorMode.val("default");
-    $pronounColorMode.prop("disabled", true);
-    $('.pronoun-color-field').hide();
-    $custom_font.prop("disabled", true);
-    $sms.prop("checked", false);
-    $messageImage.val("");
-    $bigEmotes.prop("checked", false);
-
-    sizeUpdate();
-    fontUpdate();
-    heightUpdate();
-    strokeUpdate();
-    weightUpdate();
-    shadowUpdate();
-    badgesUpdate();
-    paintsUpdate();
-    colonUpdate();
-    capsUpdate();
-    centerUpdate();
-    smsUpdate();
-    pronounsUpdate();
-    removePronounsFromPreview();
-
-    $result.addClass("hidden");
-    $generator.removeClass("hidden");
-    showUrl();
-}
-
-function backToForm(event) {
-    const result = document.getElementById('result');
-    const form = document.querySelector('form[name="generator"]');
-    
-    result.style.animation = 'fadeOut 0.5s forwards';
-    
-    setTimeout(() => {
-        result.classList.add('hidden');
-        form.classList.remove('hidden');
-        form.style.animation = 'fadeIn 0.5s forwards';
-        $alert.css("visibility", "hidden");
-    }, 500);
-}
-
-// Add animations and UI enhancements
-
-// Initialize UI animations
-function initializeAnimations() {
-  // Add ripple effect to buttons
-  const buttons = document.querySelectorAll('button, input[type="submit"], input[type="button"]');
-  
-  buttons.forEach(button => {
-    button.addEventListener('click', function(e) {
-      const rect = this.getBoundingClientRect();
-      const x = e.clientX - rect.left;
-      const y = e.clientY - rect.top;
-      
-      const ripple = document.createElement('span');
-      ripple.style.position = 'absolute';
-      ripple.style.left = `${x}px`;
-      ripple.style.top = `${y}px`;
-      ripple.style.transform = 'translate(-50%, -50%) scale(0)';
-      ripple.style.width = '0';
-      ripple.style.height = '0';
-      ripple.style.backgroundColor = 'rgba(255, 255, 255, 0.3)';
-      ripple.style.borderRadius = '50%';
-      ripple.style.transition = 'all 0.5s';
-      ripple.style.pointerEvents = 'none';
-      
-      this.appendChild(ripple);
-      
-      setTimeout(() => {
-        ripple.style.width = '200px';
-        ripple.style.height = '200px';
-        ripple.style.transform = 'translate(-50%, -50%) scale(1)';
-        ripple.style.opacity = '0';
-      }, 10);
-      
-      setTimeout(() => {
-        ripple.remove();
-      }, 500);
-    });
-  });
-  
-  // Add shimmer effect to form sections
-  const formSections = document.querySelectorAll('.form-section');
-  let delay = 0;
-  
-  formSections.forEach(section => {
-    section.style.animation = `fadeInDown 0.6s ease ${delay}s both`;
-    delay += 0.1;
-  });
-  
-  // Animate details elements
-  const detailsElements = document.querySelectorAll('details');
-  
-  detailsElements.forEach(details => {
-    details.addEventListener('toggle', function() {
-      const content = this.querySelector('.details-content');
-      if (this.open) {
-        content.style.animation = 'none';
-        // Trigger reflow
-        void content.offsetWidth;
-        content.style.animation = 'fadeInDown 0.3s';
-      }
-    });
-  });
-}
-
-// Nice transition when form is submitted
-function setupFormTransition() {
-  const form = document.querySelector('form[name="generator"]');
-  const result = document.getElementById('result');
-  
-  if (form && result) {
-    form.addEventListener('submit', function(e) {
-      e.preventDefault();
-      
-      // Scroll to top smoothly
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth'
-      });
-      
-      // Add exit animation to form
-      form.style.animation = 'fadeOut 0.5s forwards';
-      
-      setTimeout(() => {
-        form.classList.add('hidden');
-        result.classList.remove('hidden');
-        result.style.animation = 'fadeIn 0.5s forwards';
-        
-        // Generate URL
-        generateURL(e);
-      }, 500);
-    });
-  }
-}
-
-// Toggle light/dark theme
-function setupThemeToggle() {
-  const brightnessToggle = document.getElementById('brightness');
-  const example = document.getElementById('example');
-  
-  if (brightnessToggle && example) {
-    brightnessToggle.addEventListener('click', function() {
-      example.classList.toggle('white');
-      if (example.classList.contains('white')) {
-        brightnessToggle.src = "img/dark.png";
-      } else {
-        brightnessToggle.src = "img/light.png";
-      }
-    });
-  }
-}
-
-document.getElementById('toggle_theme').addEventListener('click', event => {
-    event.preventDefault();
-    document.getElementById('example').classList.toggle('white');
-});
-
-// Add layout improvement functions
-
-// Adjust form layout based on screen size
-function adjustFormLayout() {
-    const formWidth = document.querySelector('.form_table').offsetWidth;
-    const formSections = document.querySelectorAll('.form_col');
-    
-    if (formWidth < 650) {
-        formSections.forEach(section => {
-            section.style.minWidth = '100%';
-        });
-    } else {
-        formSections.forEach(section => {
-            section.style.minWidth = '320px';
-        });
-    }
-    
-    // Adjust checkbox groups based on available width
-    const checkboxGroups = document.querySelectorAll('.checkbox-group');
-    checkboxGroups.forEach(group => {
-        const parentWidth = group.parentElement.offsetWidth;
-        if (parentWidth < 500) {
-            group.style.gridTemplateColumns = '1fr';
-        } else {
-            group.style.gridTemplateColumns = 'repeat(auto-fill, minmax(200px, 1fr))';
-        }
-    });
-}
-
-// Override the original generateURL function to use our new transition
-const originalGenerateURL = generateURL;
-function generateURL(event) {
-    event.preventDefault();
-
-    const baseUrl = window.location.href;
-    const url = new URL(baseUrl);
-    let currentUrl = url.origin + url.pathname;
-    currentUrl = currentUrl.replace(/\/+$/, "");
-
-    var generatedUrl = "";
-    if ($regex.val() == "") {
-        generatedUrl = currentUrl + "/v2/?channel=" + $channel.val();
-    } else {
-        generatedUrl =
-            currentUrl +
-            "/v2/?channel=" +
-            $channel.val() +
-            "&regex=" +
-            encodeURIComponent($regex.val());
-    }
-
-    var selectedFont;
-    if (fonts[Number($font.val())] == "Custom") {
-        selectedFont = $custom_font.val();
-    } else {
-        selectedFont = $font.val();
-    }
-
-    let data = {
-        size: $size.val(),
-        emoteScale: $emoteScale.val(),
-        scale: $scale.val() != "1" ? $scale.val() : false,
-        font: selectedFont,
-        height: $height.val(),
-        stroke: $stroke.val() != "0" ? $stroke.val() : false,
-        weight: $weight.val() != "4" ? $weight.val() : false,
-        shadow: $shadow.val() != "0" ? $shadow.val() : false,
-        bots: $bots.is(":checked"),
-        hide_commands: $commands.is(":checked"),
-        hide_badges: $badges.is(":checked"),
-        hide_paints: $paints.is(":checked"),
-        pronouns: $pronouns.is(":checked"),
-        hide_colon: $colon.is(":checked"),
-        animate: $animate.is(":checked"),
-        fade: $fade_bool.is(":checked") ? $fade.val() : false,
-        small_caps: $small_caps.is(":checked"),
-        invert: $invert.is(":checked"),
-        center: $center.is(":checked"),
-        readable: $readable.is(":checked"),
-        disable_sync: $sync.is(":checked"),
-        disable_pruning: $pruning.is(":checked"),
-        block: $blockedUsers.val().replace(/\s+/g, ""),
-        sms: $sms.is(":checked"),
-        message_image: $sms.is(":checked") ? $messageImage.val() : false,
-        big_emotes: $bigEmotes.is(":checked"),
-        pronoun_color_mode: $pronounColorMode.val() !== "default" ? $pronounColorMode.val() : false,
-        pronoun_single_color1: $pronounColorMode.val() === "single" ? $pronounColor1.val() : false,
-        pronoun_single_color2: $pronounColorMode.val() === "single" ? $pronounColor2.val() : false,
-        pronoun_custom_colors: $pronounColorMode.val() === "custom" ? getPronounCustomColors() : false,
-    };
-
-    const params = encodeQueryData(data);
-
-    $url.val(generatedUrl + "&" + params);
-}
+// A control only writes its own setting. Everything the user doesn't touch, and everything this page
+// doesn't show, goes back to the app exactly as it came in.
+const settings = { ...defaults, ...window.appSettings };
 
 function getSettingsData() {
-    // Helper function to get the selected font name
-    var selectedFont;
-    if (fonts[Number($font.val())] === "Custom") {
-        selectedFont = $custom_font.val();
+    // The app doesn't save when it gets nothing, so a page without settings can't overwrite the saved ones
+    return window.appSettings ? JSON.stringify(settings) : null;
+}
+
+const byId = (id) => document.getElementById(id);
+const previewBox = byId("preview_box");
+const chat = byId("chat_container");
+const chatLines = [...chat.children];
+
+// --- Controls ---
+
+const pronounTypes = {
+    hehim: ["He/Him", "#4facfe", "#00f2fe"],
+    sheher: ["She/Her", "#ff9a9e", "#fecfef"],
+    theythem: ["They/Them", "#a8edea", "#fed6e3"],
+    shethem: ["She/They", "#ff9a9e", "#fee140"],
+    hethem: ["He/They", "#4facfe", "#fed6e3"],
+    heshe: ["He/She", "#4facfe", "#ff9a9e"],
+    xexem: ["Xe/Xem", "#a8caba", "#8a74ae"],
+    faefaer: ["Fae/Faer", "#667eea", "#9f5edf"],
+    vever: ["Ve/Ver", "#ffeef1", "#f093fb"],
+    aeaer: ["Ae/Aer", "#7cc2ff", "#00f2fe"],
+    ziehir: ["Zie/Hir", "#43e97b", "#38f9d7"],
+    perper: ["Per/Per", "#fa709a", "#fee140"],
+    eem: ["E/Em", "#667eea", "#9d64d6"],
+    itits: ["It/Its", "#f093fb", "#f5576c"]
+};
+
+let customColors = {};
+try {
+    customColors = JSON.parse(settings.pronounCustomColors) || {};
+} catch (e) {
+    console.warn("Ignoring unreadable custom pronoun colors:", e);
+}
+
+// Version 1.0.8 and older saved null for colors that weren't in use, and the chat can't draw those
+byId("pronoun_mode").addEventListener("input", () => {
+    for (const key of ["pronounSingleColor1", "pronounSingleColor2", "pronounCustomColors"]) {
+        settings[key] ??= defaults[key];
+    }
+});
+
+// Color inputs only take #rrggbb
+const toHex = (color) => tinycolor(color).toHexString();
+
+for (const input of document.querySelectorAll("[data-setting]")) {
+    const key = input.dataset.setting;
+    const inverted = "inverted" in input.dataset;
+    const value = settings[key] ?? defaults[key];
+
+    if (input.type === "checkbox") {
+        input.checked = value !== inverted;
     } else {
-        selectedFont = $font.val();
+        input.value = input.type === "color" ? toHex(value) : value;
+        // The chat also takes numbers that aren't in the list, so show them instead of nothing
+        if (input.selectedIndex === -1) input.add(new Option(value, value, true, true));
     }
 
-    // 1. Gather all settings into a single object
-    const settings = {
-        // Channel Settings
-        channel: $channel.val(),
+    input.addEventListener("input", () => {
+        if (input.type === "checkbox") settings[key] = input.checked !== inverted;
+        else settings[key] = typeof defaults[key] === "number" ? Number(input.value) : input.value;
+    });
+    // Links are only loaded once they are complete
+    input.addEventListener(input.type === "text" ? "change" : "input", update);
+}
 
-        // Appearance Settings
-        size: parseInt($size.val(), 10),
-        emoteScale: parseInt($emoteScale.val(), 10),
-        scale: parseFloat($scale.val()),
-        font: selectedFont,
-        height: parseInt($height.val(), 10),
-        weight: parseInt($weight.val(), 10),
-        stroke: parseInt($stroke.val(), 10),
-        shadow: parseInt($shadow.val(), 10),
-        
-        // Behavior & Filtering
-        animate: $animate.is(":checked"),
-        showBots: $bots.is(":checked"),
-        hideCommands: $commands.is(":checked"),
-        fade: $fade_bool.is(":checked") ? parseInt($fade.val(), 10) : 0,
-        readable: $readable.is(":checked"),
-        hideBadges: $badges.is(":checked"),
-        hidePaints: $paints.is(":checked"),
-        showPronouns: $pronouns.is(":checked"),
-        hideColon: $colon.is(":checked"),
-        smallCaps: $small_caps.is(":checked"),
-        invert: $invert.is(":checked"),
-        bigSoloEmotes: $bigEmotes.is(":checked"),
-        center: $center.is(":checked"),
-        sms: $sms.is(":checked"),
-        messageImage: $sms.is(":checked") ? $messageImage.val() : null,
-        
-        // Disabled Features
-        disableSync: $sync.is(":checked"),
-        disablePruning: $pruning.is(":checked"),
-        
-        // Advanced Filtering
-        regex: $regex.val(),
-        blockedUsers: $blockedUsers.val().replace(/\s+/g, ""),
+// Built-in fonts are saved as their number in the list, custom fonts as their name
+const isBuiltInFont = (font) => /^\d+$/.test(font) && Number(font) < fonts.length;
 
-        // Pronoun Customization
-        pronounColorMode: $pronounColorMode.val(),
-        pronounSingleColor1: $pronounColorMode.val() === "single" ? $pronounColor1.val() : null,
-        pronounSingleColor2: $pronounColorMode.val() === "single" ? $pronounColor2.val() : null,
-        pronounCustomColors: $pronounColorMode.val() === "custom" ? getPronounCustomColors() : null,
+function setUpFont() {
+    const list = byId("font");
+    const name = byId("font_name");
+    list.value = isBuiltInFont(settings.font) ? settings.font : "custom";
+    name.value = list.value === "custom" ? settings.font : "";
+
+    const store = () => {
+        settings.font = list.value === "custom" ? name.value.trim() || defaults.font : list.value;
+    };
+    list.addEventListener("input", () => { store(); update(); });
+    name.addEventListener("input", store);
+    name.addEventListener("change", update);
+}
+
+// Fading is off when the saved time is 0
+function setUpFade() {
+    const on = byId("fade_on");
+    const seconds = byId("fade_seconds");
+    on.checked = settings.fade > 0;
+    seconds.value = on.checked ? settings.fade : 60;
+
+    const store = () => {
+        const time = Math.floor(seconds.value);
+        if (!on.checked) settings.fade = 0;
+        else if (time >= 1) settings.fade = Math.min(time, 99999);
+    };
+    on.addEventListener("input", () => { store(); update(); });
+    seconds.addEventListener("input", store);
+    // Puts the last usable time back when the box was left empty or wrong
+    seconds.addEventListener("change", () => { seconds.value = settings.fade; });
+}
+
+function setUpTheme() {
+    const list = byId("theme");
+    list.value = currentTheme();
+    list.addEventListener("input", () => {
+        settings.center = list.value === "center";
+        settings.sms = list.value === "sms";
+        update();
+    });
+}
+
+function setUpPronounColors() {
+    byId("pronoun_single_reset").addEventListener("click", () => {
+        for (const key of ["pronounSingleColor1", "pronounSingleColor2"]) {
+            settings[key] = defaults[key];
+            document.querySelector(`[data-setting="${key}"]`).value = defaults[key];
+        }
+        update();
+    });
+
+    const store = () => {
+        settings.pronounCustomColors = JSON.stringify(customColors);
+        update();
     };
 
-    // 2. Return the settings object as a JSON string
-    return JSON.stringify(settings);
-}
+    for (const [type, [name, color1, color2]] of Object.entries(pronounTypes)) {
+        const row = document.createElement("div");
+        row.className = "row";
+        row.innerHTML = `<span><span class="pronoun ${type}">${name}</span></span>
+            <input type="color" aria-label="${name}, first color">
+            <input type="color" aria-label="${name}, second color">
+            <button type="button" aria-label="Reset ${name} colors">Reset</button>`;
+        byId("pronoun_list").append(row);
 
-// This new function will handle sending settings to your C# app
-function sendSettingsToHost(event) {
-    // CRITICAL: Prevent the default form submission behavior
-    event.preventDefault();
-
-    // Helper function to get a selected font name
-    var selectedFont;
-    if (fonts[Number($font.val())] === "Custom") {
-        selectedFont = $custom_font.val();
-    } else {
-        selectedFont = $font.val();
-    }
-    
-    // --- 1. Gather all settings into a single object ---
-    const settings = {
-        // Channel Settings
-        channel: $channel.val(),
-
-        // Appearance Settings
-        size: parseInt($size.val(), 10), // OLD: textSize, NEW: size
-        emoteScale: parseInt($emoteScale.val(), 10),
-        scale: parseFloat($scale.val()), // OLD: chatScale, NEW: scale
-        font: selectedFont,
-        height: parseInt($height.val(), 10), // OLD: lineHeight, NEW: height
-        weight: parseInt($weight.val(), 10), // OLD: textWeight, NEW: weight
-        stroke: parseInt($stroke.val(), 10), // OLD: textStroke, NEW: stroke
-        shadow: parseInt($shadow.val(), 10), // OLD: textShadow, NEW: shadow
-        
-        // Behavior & Filtering
-        animate: $animate.is(":checked"),
-        showBots: $bots.is(":checked"),
-        hideCommands: $commands.is(":checked"),
-        // This now sends the timeout value directly, which your C# class expects.
-        fade: $fade_bool.is(":checked") ? parseInt($fade.val(), 10) : 0, // OLD: fadeMessages/fadeTimeout, NEW: fade
-        readable: $readable.is(":checked"), // OLD: readableColors, NEW: readable
-        hideBadges: $badges.is(":checked"),
-        hidePaints: $paints.is(":checked"), // OLD: hide7tvPaints, NEW: hidePaints
-        showPronouns: $pronouns.is(":checked"),
-        hideColon: $colon.is(":checked"),
-        smallCaps: $small_caps.is(":checked"), // OLD: useSmallCaps, NEW: smallCaps
-        invert: $invert.is(":checked"), // OLD: invertChat, NEW: invert
-        bigSoloEmotes: $bigEmotes.is(":checked"), // OLD: bigWhenOnlyEmotes, NEW: bigSoloEmotes
-        center: $center.is(":checked"), // OLD: centerTheme, NEW: center
-        sms: $sms.is(":checked"), // OLD: smsTheme, NEW: sms
-        messageImage: $sms.is(":checked") ? $messageImage.val() : null, // OLD: smsMessageImage, NEW: messageImage
-        
-        // Disabled Features
-        disableSync: $sync.is(":checked"), // OLD: disableEmoteSync, NEW: disableSync
-        disablePruning: $pruning.is(":checked"), // OLD: disableMessagePruning, NEW: disablePruning
-        
-        // Advanced Filtering
-        regex: $regex.val(), // OLD: regexBlacklist, NEW: regex
-        blockedUsers: $blockedUsers.val().replace(/\s+/g, ""),
-
-        // Pronoun Customization (These already match)
-        pronounColorMode: $pronounColorMode.val(),
-        pronounSingleColor1: $pronounColorMode.val() === "single" ? $pronounColor1.val() : null,
-        pronounSingleColor2: $pronounColorMode.val() === "single" ? $pronounColor2.val() : null,
-        pronounCustomColors: $pronounColorMode.val() === "custom" ? getPronounCustomColors() : null,
-    };
-
-    // --- 2. Send the settings object to C# ---
-    if (window.chrome && window.chrome.webview) {
-        // This is the magic line that sends the data to your WPF app
-        window.chrome.webview.postMessage(settings);
-
-        // --- 3. (Optional) Show a confirmation message to the user ---
-        // This reuses the existing transition logic
-        const form = document.querySelector('form[name="generator"]');
-        const result = document.getElementById('result');
-
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        form.style.animation = 'fadeOut 0.5s forwards';
-        
-        setTimeout(() => {
-            form.classList.add('hidden');
-            result.classList.remove('hidden');
-            result.style.animation = 'fadeIn 0.5s forwards';
-            
-            // We can update the alert text to be more accurate
-            const alertDiv = document.getElementById('alert');
-            alertDiv.textContent = 'Settings Applied!';
-            
-            // Reuse your existing copy/alert functions to show the message
-            copyUrl(); 
-        }, 500);
-
-    } else {
-        // This error will appear if you open the HTML file in a regular browser
-        alert("This page must be run inside the Transparent Twitch Chat Overlay application.");
-    }
-}
-
-// Override backToForm with smooth transitions
-const originalBackToForm = backToForm;
-function backToForm(event) {
-    const result = document.getElementById('result');
-    const form = document.querySelector('form[name="generator"]');
-    
-    result.style.animation = 'fadeOut 0.5s forwards';
-    
-    setTimeout(() => {
-        result.classList.add('hidden');
-        form.classList.remove('hidden');
-        form.style.animation = 'fadeIn 0.5s forwards';
-        $alert.css("visibility", "hidden");
-    }, 500);
-}
-
-// Enhanced copy URL function
-function copyUrl(event) {
-    navigator.clipboard.writeText($url.val());
-
-    $alert.css({
-        "visibility": "visible",
-        "opacity": "1", 
-        // "transform": "translateY(0)" 
-    });
-    
-    // Add animation to the alert
-    $alert.css("animation", "justFadeIn 0.6s");
-    
-    setTimeout(() => {
-        showUrl();
-    }, 2000);
-}
-
-// Smooth alert hide transition
-function showUrl(event) {
-    $alert.css({
-        "opacity": "0",
-        "visibility": "hidden",
-        "animation": "justFadeOut 0.6s"
-    });
-}
-
-const $generator = $("form[name='generator']");
-const $channel = $('input[name="channel"]');
-const $animate = $('input[name="animate"]');
-const $bots = $('input[name="bots"]');
-const $fade_bool = $("input[name='fade_bool']");
-const $fade = $("input[name='fade']");
-const $fade_seconds = $("#fade_seconds");
-const $commands = $("input[name='commands']");
-const $small_caps = $("input[name='small_caps']");
-const $invert = $('input[name="invert"]');
-const $center = $('input[name="center"]');
-const $readable = $('input[name="readable"]');
-const $sync = $('input[name="sync"]');
-const $pruning = $('input[name="pruning"]');
-const $badges = $("input[name='badges']");
-const $paints = $("input[name='paints']");
-const $pronouns = $("input[name='pronouns']");
-const $colon = $("input[name='colon']");
-const $size = $("select[name='size']");
-const $emoteScale = $("select[name='emote_scale']");
-const $scale = $("select[name='scale']");
-const $font = $("select[name='font']");
-const $height = $("select[name='height']");
-const $custom_font = $("input[name='custom_font']");
-const $stroke = $("select[name='stroke']");
-const $weight = $("select[name='weight']");
-const $shadow = $("select[name='shadow']");
-const $brightness = $("#brightness");
-const $example = $("#example");
-const $result = $("#result");
-const $url = $("#url");
-const $alert = $("#alert");
-const $reset = $("#reset");
-const $goBack = $("#go-back");
-const $regex = $('input[name="regex"]');
-const $blockedUsers = $('input[name="blocked_users"]');
-const $sms = $('input[name="sms"]');
-const $messageImage = $('input[name="message_image"]');
-const $bigEmotes = $('input[name="big_emotes"]');
-const $pronounColorMode = $('select[name="pronoun_color_mode"]');
-const $pronounColor1 = $('input[name="pronoun_single_color1"]');
-const $pronounColor2 = $('input[name="pronoun_single_color2"]');
-
-$fade_bool.on("change", fadeOption);
-$size.on("change", sizeUpdate);
-$emoteScale.on("change", sizeUpdate);
-$font.on("change", fontUpdate);
-$height.on("change", heightUpdate);
-$custom_font.on("change", customFontUpdate);
-$stroke.on("change", strokeUpdate);
-$weight.on("change", weightUpdate);
-$shadow.on("change", shadowUpdate);
-$small_caps.on("change", capsUpdate);
-$center.on("change", centerUpdate);
-$badges.on("change", badgesUpdate);
-$paints.on("change", paintsUpdate);
-$colon.on("change", colonUpdate);
-$generator.on("submit", sendSettingsToHost);
-$url.on("click", copyUrl);
-$alert.on("click", showUrl);
-$reset.on("click", resetForm);
-$goBack.on("click", backToForm);
-$sms.on("change", smsUpdate);
-$bigEmotes.on("change", bigEmoteUpdate);
-$pronounColorMode.on("change", pronounColorModeUpdate);
-$pronounColor1.on("change", updatePronounColors);
-$pronounColor2.on("change", updatePronounColors);
-$pronounColorMode.on("change", pronounColorModeUpdate);
-$pronouns.on("change", pronounsUpdate);
-
-// Pronoun color customization functions
-function pronounsUpdate(event) {
-    const isChecked = $pronouns.is(":checked");
-    
-    // Enable/disable pronoun color settings based on checkbox
-    $pronounColorMode.prop('disabled', !isChecked);
-    $('.pronoun-color-field').toggle(isChecked);
-    
-    if (isChecked) {
-        // Add pronouns to preview
-        addPronounsToPreview();
-        // Show pronoun color settings if not default
-        pronounColorModeUpdate();
-    } else {
-        // Remove pronouns from preview
-        removePronounsFromPreview();
-        // Hide pronoun color settings
-        $('.pronoun-color-field').hide();
-    }
-}
-
-function addPronounsToPreview() {
-    // Add pronoun to Johnnycyan entries in preview
-    $("#example .chat_line").each(function() {
-        const $chatLine = $(this);
-        const $userInfo = $chatLine.find('.user_info');
-        const $nick = $userInfo.find('.nick');
-        
-        // Check if this is a Johnnycyan message by looking for the nick text
-        const nickText = $nick.text().toLowerCase();
-        if (nickText.includes('johnnycyan')) {
-            // Only add if pronoun doesn't already exist
-            if (!$userInfo.find('.pronoun').length) {
-                const $pronoun = $('<span class="pronoun hehim">He/Him</span>');
-                // Insert pronoun before the colon
-                const $colon = $userInfo.find('.colon');
-                if ($colon.length) {
-                    $colon.before($pronoun);
-                } else {
-                    // If no colon found, append to userInfo
-                    $userInfo.append($pronoun);
-                }
-            }
-        }
-    });
-    
-    // Apply current pronoun colors if custom mode is selected
-    updatePronounColors();
-}
-
-function removePronounsFromPreview() {
-    // Remove all pronoun elements from preview
-    $("#example .pronoun").remove();
-}
-
-function pronounColorModeUpdate(event) {
-    const mode = $pronounColorMode.val();
-    
-    // Hide all pronoun color fields first
-    $('.pronoun-color-field').hide();
-    
-    // Only show fields if pronouns are enabled
-    if ($pronouns.is(":checked")) {
-        if (mode === 'single') {
-            $('#single-gradient-field').show();
-        } else if (mode === 'custom') {
-            $('#custom-colors-field').show();
-            // generateCustomPronounColorInputs();
-        }
-    }
-    
-    updatePronounColors();
-}
-
-function generateCustomPronounColorInputs() {
-    const pronounTypes = [
-        { display: "He/Him", name: "hehim", default1: "#4facfe", default2: "#00f2fe" },
-        { display: "She/Her", name: "sheher", default1: "#ff9a9e", default2: "#fecfef" },
-        { display: "They/Them", name: "theythem", default1: "#a8edea", default2: "#fed6e3" },
-        { display: "She/They", name: "shethem", default1: "#ff9a9e", default2: "#fee140" },
-        { display: "He/They", name: "hethem", default1: "#4facfe", default2: "#fed6e3" },
-        { display: "He/She", name: "heshe", default1: "#4facfe", default2: "#ff9a9e" },
-        { display: "Xe/Xem", name: "xexem", default1: "#a8caba", default2: "#8a74ae" },
-        { display: "Fae/Faer", name: "faefaer", default1: "#667eea", default2: "#9f5edf" },
-        { display: "Ve/Ver", name: "vever", default1: "#ffeef1", default2: "#f093fb" },
-        { display: "Ae/Aer", name: "aeaer", default1: "#7cc2ff", default2: "#00f2fe" },
-        { display: "Zie/Hir", name: "ziehir", default1: "#43e97b", default2: "#38f9d7" },
-        { display: "Per/Per", name: "perper", default1: "#fa709a", default2: "#fee140" },
-        { display: "E/Em", name: "eem", default1: "#667eea", default2: "#9d64d6" },
-        { display: "It/Its", name: "itits", default1: "#f093fb", default2: "#f5576c" }
-    ];
-    
-    const container = $('#pronoun-color-inputs');
-    const singleContainer = $('#single-gradient-field');
-    container.empty();
-    
-    pronounTypes.forEach(pronoun => {
-        const html = `
-            <div style="display: flex; align-items: center; gap: 5px; margin-bottom: 8px; font-size: 16px;">
-                <div class="pronoun-label" style="width: 140px; text-align: center; cursor: pointer;" data-pronoun="${pronoun.name}" data-default1="${pronoun.default1}" data-default2="${pronoun.default2}" title="Click to reset to default colors">
-                    <span class="pronoun ${pronoun.name}" style="padding: 0.2em 0.5em; border-radius: 0.8em; color: black; font-size:16px;">${pronoun.display}</span>
-                </div>
-                <div class="color-picker square">
-                    <input type="text" name="pronoun_${pronoun.name}_color1" class="coloris instance1" value="${pronoun.default1}" style="height: 25px;"/>
-                </div>
-                <div class="color-picker square">
-                    <input type="text" name="pronoun_${pronoun.name}_color2" class="coloris instance1" value="${pronoun.default2}" style="height: 25px;"/>
-                </div>
-            </div>
-        `;
-        container.append(html);
-    });
-    
-    // Add click handler for pronoun labels to reset colors
-    container.find('.pronoun-label').on('click', function() {
-        console.log("Resetting pronoun colors for " + $(this).data('pronoun'));
-        const pronounName = $(this).data('pronoun');
-        const default1 = $(this).data('default1');
-        const default2 = $(this).data('default2');
-        
-        $(`input[name="pronoun_${pronounName}_color1"]`).val(default1);
-        $(`input[name="pronoun_${pronounName}_color2"]`).val(default2);
-
-        document.querySelector(`input[name="pronoun_${pronounName}_color1"]`).dispatchEvent(new Event('input', { bubbles: true }));
-        document.querySelector(`input[name="pronoun_${pronounName}_color2"]`).dispatchEvent(new Event('input', { bubbles: true }));
-        
-        updatePronounColors();
-    });
-
-    // Add click handler for single gradient label to reset colors
-    singleContainer.find('.pronoun-label').on('click', function() {
-        console.log("Resetting single gradient colors");
-        const default1 = $(this).data('default1');
-        const default2 = $(this).data('default2');
-        
-        $pronounColor1.val(default1);
-        $pronounColor2.val(default2);
-
-        document.querySelector(`input[name="pronoun_single_color1"]`).dispatchEvent(new Event('input', { bubbles: true }));
-        document.querySelector(`input[name="pronoun_single_color2"]`).dispatchEvent(new Event('input', { bubbles: true }));
-        
-        updatePronounColors();
-    });
-
-    // Add event listeners for the new color inputs
-    document.addEventListener('coloris:pick', event => {
-        updatePronounColors();
-    });
-    // container.find('input[type="text"]').on('change', updatePronounColors);
-}
-
-function updatePronounColors() {
-    const mode = $pronounColorMode.val();
-    let customCSS = '';
-    
-    if (mode === 'single') {
-        const color1 = $pronounColor1.val();
-        const color2 = $pronounColor2.val();
-        customCSS = `
-            .pronoun {
-                background: linear-gradient(135deg, ${color1} 0%, ${color2} 100%) !important;
-            }
-        `;
-    } else if (mode === 'custom') {
-        const pronounTypes = ['hehim', 'sheher', 'theythem', 'shethem', 'hethem', 'heshe', 'xexem', 'faefaer', 'vever', 'aeaer', 'ziehir', 'perper', 'eem', 'itits'];
-        
-        pronounTypes.forEach(type => {
-            const color1Input = $(`input[name="pronoun_${type}_color1"]`);
-            const color2Input = $(`input[name="pronoun_${type}_color2"]`);
-            
-            if (color1Input.length && color2Input.length) {
-                const color1 = color1Input.val();
-                const color2 = color2Input.val();
-                customCSS += `
-                    .pronoun.${type} {
-                        background: linear-gradient(135deg, ${color1} 0%, ${color2} 100%) !important;
-                    }
-                `;
-            }
+        const inputs = row.querySelectorAll("input");
+        const show = () => {
+            inputs[0].value = toHex(customColors[type]?.color1 || color1);
+            inputs[1].value = toHex(customColors[type]?.color2 || color2);
+        };
+        show();
+        inputs.forEach((input, index) => input.addEventListener("input", () => {
+            customColors[type] = { color1, color2, ...customColors[type], [`color${index + 1}`]: input.value };
+            store();
+        }));
+        row.querySelector("button").addEventListener("click", () => {
+            delete customColors[type];
+            show();
+            store();
         });
     }
-    
-    // Apply the custom CSS
-    applyStyles('pronoun-colors', customCSS);
 }
 
-function getPronounCustomColors() {
-    const pronounTypes = ['hehim', 'sheher', 'theythem', 'shethem', 'hethem', 'heshe', 'xexem', 'faefaer', 'vever', 'aeaer', 'ziehir', 'perper', 'eem', 'itits'];
-    const colors = {};
-    
-    pronounTypes.forEach(type => {
-        const color1Input = $(`input[name="pronoun_${type}_color1"]`);
-        const color2Input = $(`input[name="pronoun_${type}_color2"]`);
-        
-        if (color1Input.length && color2Input.length) {
-            colors[type] = {
-                color1: color1Input.val(),
-                color2: color2Input.val()
-            };
-        }
-    });
-    
-    return JSON.stringify(colors);
+byId("light_background").addEventListener("click", (event) => {
+    event.target.setAttribute("aria-pressed", previewBox.classList.toggle("light"));
+});
+
+// Shows the rows that matter for the current settings, then the preview
+function update() {
+    const theme = currentTheme();
+    for (const row of document.querySelectorAll("[data-unused-in]")) {
+        const unused = theme !== "" && row.dataset.unusedIn.includes(theme);
+        row.classList.toggle("unused", unused);
+        row.querySelector("select, input").disabled = unused;
+    }
+
+    byId("font_name_row").hidden = byId("font").value !== "custom";
+    byId("fade_time").hidden = !byId("fade_on").checked;
+    byId("message_image_row").hidden = theme !== "sms";
+    byId("pronoun_mode_row").hidden = !settings.showPronouns;
+    byId("pronoun_single_row").hidden = !settings.showPronouns || settings.pronounColorMode !== "single";
+    byId("pronoun_list").hidden = !settings.showPronouns || settings.pronounColorMode !== "custom";
+
+    updatePreview(theme);
 }
+
+// --- Preview. Follows Chat.load and Chat.write in v2/script.js ---
+
+function currentTheme() {
+    return settings.center ? "center" : settings.sms ? "sms" : "";
+}
+
+function updatePreview(theme) {
+    const sms = theme === "sms";
+    const size = sizes[settings.size - 1];
+    const stroke = sms ? 0 : settings.stroke;
+    const shadow = sms ? 0 : settings.shadow;
+    const invert = !theme && settings.invert;
+    const builtInFont = isBuiltInFont(settings.font);
+
+    setPreviewStyles([
+        builtInFont && `font_${fonts[settings.font]}`,
+        theme && `variant_${theme}`,
+        `size_${size}`,
+        settings.emoteScale > 1 && `emoteScale_${size}_${settings.emoteScale}`,
+        `height_${heights[settings.height]}`,
+        stroke > 0 && `stroke_${strokes[stroke - 1]}`,
+        settings.weight < 100 && `weight_${weights[settings.weight - 1]}`,
+        shadow > 0 && `shadow_${shadows[shadow - 1]}`,
+        settings.smallCaps && "variant_SmallCaps",
+        invert && "variant_invert"
+    ].filter(Boolean));
+
+    chat.style.fontFamily = builtInFont ? "" : loadCustomFont(settings.font);
+    chat.style.fontWeight = settings.weight >= 100 ? settings.weight : "";
+    chat.style.setProperty("--scale", settings.scale);
+    // The chat puts the outline of names on each name. One space means no outline.
+    chat.style.setProperty("--outline", "drop-shadow(#000 0px 0px 0.5px) ".repeat([0, 9, 12][stroke]) || " ");
+
+    const lines = invert ? [...chatLines].reverse() : chatLines;
+    if (chat.firstElementChild !== lines[0]) chat.append(...lines);
+    // Plays once when it's turned on, on the newest message
+    chatLines.at(-1).classList.toggle("animate", !theme && settings.animate);
+
+    const images = (settings.messageImage || "").split(",");
+    chatLines.forEach((line, index) => updatePreviewLine(line, theme, images[index % images.length]));
+    document.querySelectorAll(".pronoun").forEach(updatePronoun);
+}
+
+function updatePreviewLine(line, theme, imageUrl) {
+    const sms = theme === "sms";
+    const user = line.querySelector(".user_info");
+    const nick = line.querySelector(".nick");
+    const message = line.querySelector(".message");
+    const color = settings.readable ? readableColor(line.dataset.color) : line.dataset.color;
+    const hideColon = !theme && settings.hideColon;
+
+    line.querySelectorAll(".badge").forEach((badge) => { badge.hidden = settings.hideBadges; });
+    nick.style.color = color;
+    nick.style.paddingRight = theme === "center" ? "0.5em" : "";
+    if (nick.matches(".paint")) nick.classList.toggle("nopaint", sms || settings.hidePaints);
+    nick.classList.toggle("colon", hideColon);
+
+    const colon = user.lastElementChild;
+    colon.style.color = color;
+    colon.hidden = hideColon;
+
+    if (message.matches(".emotes-only")) {
+        message.classList.toggle("emote-only", settings.bigSoloEmotes);
+        message.querySelectorAll(".emote").forEach((emote) => emote.classList.toggle("large-emote", settings.bigSoloEmotes));
+    }
+
+    const [dark, light] = sms ? smsColors(color) : ["", ""];
+    user.style.backgroundColor = dark;
+    message.style.backgroundColor = light;
+    message.style.setProperty("--arrow-color", light);
+
+    const image = message.querySelector(".message-image");
+    image.hidden = !sms || !imageUrl;
+    if (!image.hidden) image.src = imageUrl;
+}
+
+function updatePronoun(pronoun) {
+    const type = pronoun.classList[1];
+    let [, color1, color2] = pronounTypes[type];
+    if (settings.pronounColorMode === "single") {
+        [color1, color2] = [settings.pronounSingleColor1, settings.pronounSingleColor2];
+    } else if (settings.pronounColorMode === "custom" && customColors[type]?.color1 && customColors[type].color2) {
+        ({ color1, color2 } = customColors[type]);
+    }
+    pronoun.style.background = `linear-gradient(135deg, ${color1} 0%, ${color2} 100%)`;
+    if (chat.contains(pronoun)) pronoun.hidden = !settings.showPronouns;
+}
+
+// Same as Chat.getUserColor
+function readableColor(name) {
+    const color = tinycolor(name);
+    while (!tinycolor.isReadable("#18181b", color, {})) color.lighten(5);
+    return color.toString();
+}
+
+// Same as Chat.applySMSTheme: a name color that white text can be read on, and a light one for the bubble
+function smsColors(name) {
+    const dark = tinycolor(name);
+    while (!tinycolor.isReadable("#ffffff", dark, {})) dark.darken(5);
+    const light = tinycolor(name).toHsl();
+    light.s = light.s < 0.1 ? 0 : 0.5;
+    light.l = 0.9;
+    return [dark.toString(), tinycolor(light).toString()];
+}
+
+// Same as loadCustomFont in v2/utils.js
+function loadCustomFont(name) {
+    const fontName = String(name).toLowerCase().replace(/(^| )\S/g, (letter) => letter.toUpperCase());
+    let link = byId("google_font");
+    if (!link) {
+        link = document.createElement("link");
+        link.id = "google_font";
+        link.rel = "stylesheet";
+    }
+    if (link.dataset.font !== fontName) {
+        link.dataset.font = fontName;
+        link.href = `https://fonts.googleapis.com/css?family=${encodeURIComponent(fontName)}`;
+        document.head.append(link);
+    }
+    return CSS.supports("font-family", fontName) ? fontName : `"${fontName}"`;
+}
+
+const styleLinks = new Map();
+let wantedStyles = [];
+
+async function setPreviewStyles(files) {
+    wantedStyles = files;
+    const loading = files.filter((file) => !styleLinks.has(file)).map((file) => new Promise((done) => {
+        const link = document.createElement("link");
+        link.rel = "stylesheet";
+        // The app opens this page with a new ?v= each time, so an updated file isn't taken from the cache
+        link.href = `v2/styles/${file}.css${location.search}`;
+        link.onload = link.onerror = done;
+        styleLinks.set(file, link);
+        document.head.append(link);
+    }));
+
+    // The old files go once the new ones are in, so the preview never shows without styles
+    await Promise.all(loading);
+    for (const [file, link] of styleLinks) {
+        if (!wantedStyles.includes(file)) {
+            link.remove();
+            styleLinks.delete(file);
+        }
+    }
+}
+
+setUpFont();
+setUpFade();
+setUpTheme();
+setUpPronounColors();
+update();

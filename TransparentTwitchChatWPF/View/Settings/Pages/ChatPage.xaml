@@ -1,0 +1,70 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.Settings.ChatPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TransparentTwitchChatWPF.View.Settings"
+             xmlns:ttco="clr-namespace:TransparentTwitchChatWPF"
+             xmlns:ui="http://schemas.modernwpf.com/2019">
+    <UserControl.Resources>
+        <ResourceDictionary Source="../SettingsStyles.xaml" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,0,24,16">
+        <StackPanel>
+            <local:SettingRow Label="Chat type" Note="{Binding ChatTypeNote}">
+                <ComboBox Width="240" SelectedValuePath="Tag" SelectedValue="{Binding ChatType}">
+                    <ComboBoxItem Content="NativeChat (default)" Tag="{x:Static ttco:ChatTypes.NativeChat}" />
+                    <ComboBoxItem Content="Twitch popout" Tag="{x:Static ttco:ChatTypes.TwitchPopout}" />
+                    <ComboBoxItem Content="Custom URL" Tag="{x:Static ttco:ChatTypes.CustomURL}" />
+                    <ComboBoxItem Content="KapChat (old)" Tag="{x:Static ttco:ChatTypes.KapChat}" />
+                </ComboBox>
+            </local:SettingRow>
+
+            <local:SettingRow Label="Twitch channel" Note="The name of the channel whose chat you want to see."
+                              Visibility="{Binding HasChannel, Converter={StaticResource ShowIf}}">
+                <TextBox Width="240" ui:ControlHelper.PlaceholderText="Channel name"
+                         Text="{Binding Channel, UpdateSourceTrigger=PropertyChanged}" />
+            </local:SettingRow>
+
+            <local:SettingRow Label="Page address" Note="The web page to show as your chat. You can add CSS to it on the Appearance page."
+                              Error="{Binding CustomUrlProblem}" IsWide="True"
+                              Visibility="{Binding IsCustomUrl, Converter={StaticResource ShowIf}}">
+                <TextBox ui:ControlHelper.PlaceholderText="https://" Text="{Binding CustomUrl, UpdateSourceTrigger=PropertyChanged}" />
+            </local:SettingRow>
+
+            <StackPanel Visibility="{Binding HasTwitchAccount, Converter={StaticResource ShowIf}}">
+                <TextBlock Text="Twitch account" Style="{StaticResource SectionTitle}" />
+
+                <local:SettingRow x:Name="AccountRow" Label="Your Twitch account">
+                    <StackPanel Orientation="Horizontal">
+                        <Button x:Name="ConnectButton" Content="Connect" Click="Connect_Click" />
+                        <Button x:Name="DisconnectButton" Content="Disconnect" Margin="8,0,0,0" Click="Disconnect_Click" />
+                    </StackPanel>
+                </local:SettingRow>
+                <TextBlock Text="Optional. NativeChat uses it for channel badges and cheer emotes, and channel point redemptions need it. Connecting and disconnecting take effect right away, even if you cancel."
+                           Style="{StaticResource PageNote}" FontSize="12" Margin="2,0,0,10" />
+
+                <local:SettingRow Label="Show channel point redemptions"
+                                  Note="Shows a line in chat when someone redeems a reward. Works for the channel of your connected Twitch account.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding ShowRedemptions, Mode=TwoWay}" />
+                </local:SettingRow>
+            </StackPanel>
+
+            <StackPanel Visibility="{Binding IsTwitchPopout, Converter={StaticResource ShowIf}}">
+                <TextBlock Text="Extensions" Style="{StaticResource SectionTitle}" />
+
+                <local:SettingRow Label="BetterTTV" Note="Shows BetterTTV emotes.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding BetterTtv, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="BetterTTV advanced emote menu" Note="Replaces Twitch's emote picker. Needs BetterTTV.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding BetterTtvEmoteMenu, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="7TV" Note="Shows 7TV emotes through BetterTTV.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding SevenTv, Mode=TwoWay}" />
+                </local:SettingRow>
+                <local:SettingRow Label="FrankerFaceZ" Note="Shows FrankerFaceZ emotes.">
+                    <ui:ToggleSwitch Style="{StaticResource SettingSwitch}" IsOn="{Binding FrankerFaceZ, Mode=TwoWay}" />
+                </local:SettingRow>
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -69,6 +69,7 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - Since 1.0.7 the page never receives the Twitch token: `TwitchAPI(path)` asks the host to make the call (protocol 2). A Content-Security-Policy allows only scripts shipped with the client, so upstream code that uses CDN scripts, inline handlers, or direct Helix calls must be adapted.
 - Bundled versions: jQuery 4.1.0, Twemoji script 17.0.2 (emoji images still load from jsDelivr), and the fonts in `src/fonts/webfonts`. jQuery 4 needs quoted attribute selectors, such as `[data-id="..."]`.
 - Since 1.0.8 chat says why it isn't working: `ShowChatProblem` in `src/v2/utils.js` covers a missing or wrong channel, no connection, and startup errors. The app covers missing, mismatched, or unresponsive chat files. New failure paths should show a message too.
+- Since 1.0.9 the settings page (`src/index.html`) is TTCO's own Appearance page, not Cyan Chat's website. Its preview loads the style files in `src/v2/styles` and follows `Chat.load` and `Chat.write`, so a style change there shows up in both. The URL generator, Coloris and the page's own copies of the chat styles are gone.
 - `dist` isn't in git. After pulling or changing the client, run `npm run build` here before building the app. The app build stops if `dist` is a different version than `package.json`.
 
 ## License Notes

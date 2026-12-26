@@ -1,0 +1,44 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.Settings.SoundsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:TransparentTwitchChatWPF.View.Settings"
+             xmlns:ttco="clr-namespace:TransparentTwitchChatWPF"
+             xmlns:ui="http://schemas.modernwpf.com/2019">
+    <UserControl.Resources>
+        <ResourceDictionary Source="../SettingsStyles.xaml" />
+    </UserControl.Resources>
+
+    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="24,0,24,16">
+        <StackPanel>
+            <TextBlock Style="{StaticResource PageNote}" Visibility="{Binding IsOutsidePage, Converter={StaticResource ShowIf}}"
+                       Text="The sound only plays with NativeChat and KapChat, not with the chat type you picked." />
+
+            <local:SettingRow x:Name="SoundRow" Label="New message sound" Note="If you highlight people or only show your list, it plays for their messages.">
+                <StackPanel Orientation="Horizontal">
+                    <ComboBox x:Name="SoundBox" Width="240" DisplayMemberPath="Label" SelectionChanged="SoundBox_SelectionChanged"
+                              AutomationProperties.Name="New message sound" />
+                    <Button x:Name="PlayButton" Content="&#xE768;" FontFamily="Segoe MDL2 Assets" Margin="8,0,0,0" VerticalAlignment="Stretch"
+                            ToolTip="Play this sound" AutomationProperties.Name="Play this sound" Click="Play_Click" />
+                </StackPanel>
+            </local:SettingRow>
+            <local:SettingRow Label="Volume">
+                <StackPanel Orientation="Horizontal">
+                    <Slider Width="200" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" SmallChange="1" LargeChange="10"
+                            Value="{Binding VolumePercent}" AutomationProperties.Name="Volume" />
+                    <TextBlock Width="48" Margin="8,0,0,0" TextAlignment="Right" VerticalAlignment="Center" Text="{Binding VolumePercent, StringFormat={}{0}%}" />
+                </StackPanel>
+            </local:SettingRow>
+            <local:SettingRow Label="Output device" Note="Where the sound plays. Default follows your Windows setting.">
+                <ComboBox x:Name="DeviceBox" Width="280" DisplayMemberPath="Label" SelectionChanged="DeviceBox_SelectionChanged" />
+            </local:SettingRow>
+            <local:SettingRow x:Name="FolderRow" Label="Sound folder">
+                <StackPanel Orientation="Horizontal">
+                    <Button Content="Change" Click="ChangeFolder_Click" AutomationProperties.Name="Change the sound folder" />
+                    <Button x:Name="DefaultFolderButton" Content="Default" Margin="8,0,0,0" Click="DefaultFolder_Click"
+                            AutomationProperties.Name="Use the default sound folder" />
+                </StackPanel>
+            </local:SettingRow>
+            <TextBlock Style="{StaticResource PageNote}" FontSize="12" Text="To use your own sounds, pick a folder with .wav or .mp3 files." />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

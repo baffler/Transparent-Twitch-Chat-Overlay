@@ -5,22 +5,55 @@ using TransparentTwitchChatWPF.Utils;
 namespace TransparentTwitchChatWPF.View.Settings;
 
 /// <summary>
-/// Interaction logic for WidgesSettingsPage.xaml
+/// Lists the user's widgets, with buttons to add, edit and remove them.
 /// </summary>
 public partial class WidgetSettingsPage : UserControl
 {
-    public event Action WidgetCreationRequested;
+    private readonly IWidgetManager _widgetManager;
 
-    public WidgetSettingsPage()
+    public WidgetSettingsPage(IWidgetManager widgetManager)
     {
         InitializeComponent();
+        _widgetManager = widgetManager;
+    }
 
-        //tbWidgetCustomCSS.SyntaxHighlighting = ICSharpCode.AvalonEdit.Highlighting.HighlightingManager.Instance.GetDefinition("CSS");
+    private void Page_Loaded(object sender, RoutedEventArgs e)
+    {
+        // WPF can raise Loaded more than once
+        _widgetManager.WidgetsChanged -= RefreshList;
+        _widgetManager.WidgetsChanged += RefreshList;
+        RefreshList();
+    }
+
+    private void Page_Unloaded(object sender, RoutedEventArgs e)
+    {
+        // The widget manager lives as long as the app and would keep this page alive
+        _widgetManager.WidgetsChanged -= RefreshList;
+    }
+
+    private void RefreshList()
+    {
+        var widgets = _widgetManager.GetWidgets();
+        WidgetList.ItemsSource = widgets;
+        WidgetScroll.Visibility = widgets.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        EmptyPanel.Visibility = widgets.Count > 0 ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void NewWidgetButton_Click(object sender, RoutedEventArgs e)
     {
-        WidgetCreationRequested?.Invoke();
+        _widgetManager.AddWidget(Window.GetWindow(this));
+    }
+
+    private void EditButton_Click(object sender, RoutedEventArgs e)
+    {
+        var widget = (WidgetInfo)((FrameworkElement)sender).DataContext;
+        _widgetManager.EditWidget(widget.Id, Window.GetWindow(this));
+    }
+
+    private void RemoveButton_Click(object sender, RoutedEventArgs e)
+    {
+        var widget = (WidgetInfo)((FrameworkElement)sender).DataContext;
+        _widgetManager.RemoveWidget(widget.Id);
     }
 
     private void Hyperlink_RequestNavigate(object sender, System.Windows.Navigation.RequestNavigateEventArgs e)

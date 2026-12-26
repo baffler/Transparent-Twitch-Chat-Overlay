@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+	<PropertyGroup>
+		<TargetFramework>net10.0-windows</TargetFramework>
+		<UseWPF>true</UseWPF>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<IsPackable>false</IsPackable>
+		<!-- The release build publishes the whole solution. This keeps the tests out of it. -->
+		<IsPublishable>false</IsPublishable>
+		<!-- The app is self-contained and the tests aren't, which is fine for testing its classes. -->
+		<ValidateExecutableReferencesMatchSelfContained>false</ValidateExecutableReferencesMatchSelfContained>
+	</PropertyGroup>
+
+	<ItemGroup>
+		<PackageReference Include="MSTest" Version="4.5.3" />
+	</ItemGroup>
+
+	<ItemGroup>
+		<ProjectReference Include="..\TransparentTwitchChatWPF\TransparentTwitchChatWPF.csproj" />
+	</ItemGroup>
+
+</Project>

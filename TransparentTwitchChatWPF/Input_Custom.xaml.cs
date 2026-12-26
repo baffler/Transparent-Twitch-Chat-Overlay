@@ -1,24 +1,18 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-using System.Windows;
+﻿using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace TransparentTwitchChatWPF
 {
     /// <summary>
-    /// Interaction logic for Input.xaml
+    /// Asks for a widget's name, address, CSS and interaction setting, to add a new widget or edit one.
     /// </summary>
     public partial class Input_Custom : Window
     {
+        /// <summary>
+        /// Returns what's wrong with an address, or null if it can be used. The dialog stays open until it can.
+        /// </summary>
+        public Func<string, string> ValidateUrl { get; set; }
+
         public Input_Custom(string Url = "")
         {
             InitializeComponent();
@@ -28,7 +22,23 @@ namespace TransparentTwitchChatWPF
 
         private void btnDialogOk_Click(object sender, RoutedEventArgs e)
         {
+            string error = ValidateUrl?.Invoke(Url);
+
+            if (error != null)
+            {
+                txtUrlError.Text = error;
+                txtUrlError.Visibility = Visibility.Visible;
+                txtUrl.Focus();
+                return;
+            }
+
             this.DialogResult = true;
+        }
+
+        private void txtUrl_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            if (txtUrlError != null)
+                txtUrlError.Visibility = Visibility.Collapsed;
         }
 
         private void Window_ContentRendered(object sender, EventArgs e)
@@ -39,22 +49,26 @@ namespace TransparentTwitchChatWPF
 
         public string Url
         {
-            get { return txtUrl.Text; }
+            get { return txtUrl.Text.Trim(); }
+            set { txtUrl.Text = value; }
         }
 
         public string DisplayName
         {
             get { return txtName.Text; }
+            set { txtName.Text = value; }
         }
 
         public string CustomCSS
         {
             get { return tbCustomCSS.Text; }
+            set { tbCustomCSS.Text = value; }
         }
 
         public bool AllowInteraction
         {
             get { return cbAllowInteraction.IsChecked ?? false; }
+            set { cbAllowInteraction.IsChecked = value; }
         }
     }
 }

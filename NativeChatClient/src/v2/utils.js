@@ -22,7 +22,8 @@ function loadCustomFont(name) {
   link.rel = 'stylesheet';
   link.href = `https://fonts.googleapis.com/css?family=${fontName}`;
   document.head.appendChild(link);
-  $chat_container.css("font-family", fontName);
+  // Some names only work in quotes, like "8bit Wonder". A list of fonts only works without them.
+  $chat_container.css("font-family", CSS.supports("font-family", fontName) ? fontName : `"${fontName}"`);
 }
 
 function escapeRegExp(string) {
@@ -58,6 +59,14 @@ function ClearChatProblem() {
     $("#chat_problem").remove();
 }
 
+// Adds a notice to the chat lines, for problems that chat keeps working with.
+function ShowChatNotice(title, details) {
+    const $notice = $('<div class="chat_line native-chat-api-notice"></div>');
+    $('<div class="native-chat-api-notice-title"></div>').text(title).appendTo($notice);
+    $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($notice);
+    Chat.info.lines.push($notice.wrap("<div>").parent().html());
+}
+
 let hasShownTwitchApiAuthNotice = false;
 
 function ShowTwitchApiAuthNotice(reason) {
@@ -68,7 +77,7 @@ function ShowTwitchApiAuthNotice(reason) {
     hasShownTwitchApiAuthNotice = true;
 
     const headline = "Twitch features limited";
-    const details = "Chat still works. Connect or refresh Twitch in Settings > Connections to restore badges, colors, bits, and Twitch API features.";
+    const details = "Chat still works. Connect or refresh Twitch in Settings > Chat to restore badges, colors, bits, and Twitch API features.";
 
     console.warn("NativeChat: " + details, reason || "");
 
@@ -77,10 +86,7 @@ function ShowTwitchApiAuthNotice(reason) {
     }
 
     if (window.Chat && Chat.info && Array.isArray(Chat.info.lines)) {
-        const $notice = $('<div class="chat_line native-chat-api-notice"></div>');
-        $('<div class="native-chat-api-notice-title"></div>').text(headline).appendTo($notice);
-        $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($notice);
-        Chat.info.lines.push($notice.wrap("<div>").parent().html());
+        ShowChatNotice(headline, details);
     }
 }
 
@@ -453,7 +459,10 @@ function startObservingChatContainerForLines() {
             if (node.nodeType === 1 && node.classList.contains("chat_line")) {
               // Wait a bit to ensure the element is fully rendered
               setTimeout(() => {
-                intersectionObserver.observe(node);
+                // Checked per line, because the settings arrive after the page has loaded
+                if (!Chat.info.disablePruning) {
+                  intersectionObserver.observe(node);
+                }
               }, 100);
             }
           }
@@ -508,9 +517,7 @@ function waitForChatContainerForLines(
 }
 
 window.addEventListener("load", () => {
-  if (!Chat.info.disablePruning) {
-    waitForChatContainerForLines();
-  }
+  waitForChatContainerForLines();
 });
 
 // #endregion Message Pruning
