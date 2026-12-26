@@ -1,0 +1,42 @@
+<UserControl x:Class="TransparentTwitchChatWPF.View.WebView2Panel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             Foreground="White">
+    <UserControl.Resources>
+        <ResourceDictionary Source="Settings/SettingsStyles.xaml" />
+    </UserControl.Resources>
+
+    <ScrollViewer Background="{StaticResource SettingsWindowBackground}" VerticalScrollBarVisibility="Auto">
+        <StackPanel MaxWidth="340" Margin="24,16" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center" />
+            <TextBlock x:Name="MessageText" Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center"
+                       AutomationProperties.LiveSetting="Polite" />
+
+            <TextBlock x:Name="StepsText" Margin="0,16,0,0" TextWrapping="Wrap" LineHeight="20" />
+
+            <StackPanel x:Name="CommandPanel" Margin="0,8,0,0">
+                <TextBox x:Name="CommandBox" IsReadOnly="True" TextWrapping="Wrap" FontFamily="Consolas" FontSize="12"
+                         AutomationProperties.Name="Command" />
+                <Button x:Name="CopyCommandButton" Content="Copy command" Margin="0,8,0,0" HorizontalAlignment="Stretch"
+                        Click="CopyCommand_Click" />
+            </StackPanel>
+
+            <Button x:Name="ActionButton" Margin="0,16,0,0" HorizontalAlignment="Stretch" Click="Action_Click"
+                    Style="{StaticResource AccentButtonStyle}" />
+            <TextBlock x:Name="ResultText" Margin="0,6,0,0" TextWrapping="Wrap" TextAlignment="Center" Visibility="Collapsed"
+                       Foreground="{StaticResource SettingsErrorText}" AutomationProperties.LiveSetting="Assertive" />
+
+            <TextBlock x:Name="MicrosoftLink" Margin="0,16,0,0" FontSize="12" TextWrapping="Wrap" TextAlignment="Center">
+                <Hyperlink Click="Microsoft_Click">Download it from Microsoft instead</Hyperlink>
+            </TextBlock>
+            <TextBlock x:Name="AppLinks" Margin="0,16,0,0" FontSize="12" TextWrapping="Wrap" TextAlignment="Center">
+                <Hyperlink Click="AppFolder_Click">Open the app's folder</Hyperlink>
+                <Run Text="  " />
+                <Hyperlink Click="AppDownload_Click">Download the app again</Hyperlink>
+            </TextBlock>
+            <TextBlock Margin="0,12,0,0" FontSize="12" TextWrapping="Wrap" TextAlignment="Center">
+                <Hyperlink Click="CopyDetails_Click"><Run x:Name="CopyDetailsText" Text="Copy details for a bug report" /></Hyperlink>
+            </TextBlock>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

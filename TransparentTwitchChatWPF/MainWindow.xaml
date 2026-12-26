@@ -135,48 +135,9 @@
 
             <Border Grid.Row="1" Name="overlay" Background="black" Opacity="0.01" Panel.ZIndex="1"/>
             <view:SetupPanel x:Name="SetupPanel" Grid.Row="1" Panel.ZIndex="2" Visibility="Collapsed" />
+            <view:WebView2Panel x:Name="WebView2Panel" Grid.Row="1" Panel.ZIndex="2" Visibility="Collapsed" />
             <view:TipsBar x:Name="TipsBar" Grid.Row="2" Visibility="Collapsed" />
             <Border Name="FooterBar" Grid.Row="3" Opacity="0.1" Panel.ZIndex="2" Background="Black" />
-
-            <Grid x:Name="PlaceholderOverlay" Background="#80000000" Visibility="Collapsed">
-                <Border HorizontalAlignment="Center" 
-                        VerticalAlignment="Center"
-                        Background="#FF2D2D30"
-                        CornerRadius="8"
-                        MaxWidth="400"
-                        Padding="25">
-                    <Border.Effect>
-                        <DropShadowEffect ShadowDepth="0" BlurRadius="15" Opacity="0.5" Color="Black"/>
-                    </Border.Effect>
-
-                    <StackPanel>
-                        <TextBlock Text="Additional Component Required"
-                                   Foreground="White"
-                                   FontSize="20"
-                                   FontWeight="SemiBold"
-                                   HorizontalAlignment="Center"/>
-
-                        <TextBlock x:Name="PlaceHolderOverlayText"
-                                   Text="To display web content, this application needs the free WebView2 Runtime from Microsoft. The app will refresh automatically after installation."
-                                   Foreground="#DDFFFFFF"
-                                   FontSize="14"
-                                   TextWrapping="Wrap"
-                                   Margin="0,15,0,25"
-                                   TextAlignment="Center"/>
-
-                        <Button x:Name="InstallButton"
-                                Content="Download and Install"
-                                Click="InstallButton_Click"
-                                HorizontalAlignment="Center"
-                                FontSize="15"
-                                FontWeight="Medium"
-                                Background="#FF0078D4"
-                                Foreground="White"
-                                Padding="20,10"
-                                BorderThickness="0"/>
-                    </StackPanel>
-                </Border>
-            </Grid>
         </Grid>
     </Grid>
 </Window>
