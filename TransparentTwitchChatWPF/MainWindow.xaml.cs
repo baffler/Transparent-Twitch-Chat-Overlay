@@ -572,7 +572,7 @@ public partial class MainWindow : Window, BrowserWindow
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Fatal error: Could not recover the WebView2 component. {ex.Message} The application will now close.", "Recovery Failed", MessageBoxButton.OK, MessageBoxImage.Stop);
+                CrashWindow.ShowAndWait(ex);
                 Application.Current.Shutdown();
             }
         });

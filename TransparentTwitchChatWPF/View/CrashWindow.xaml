@@ -1,0 +1,167 @@
+<!-- Uses its own simple styles instead of the app's theme. It has to work on its own thread,
+     and also when the theme is what crashed. -->
+<Window x:Class="TransparentTwitchChatWPF.View.CrashWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Transparent Twitch Chat Overlay" Icon="/icons/twitch_chat2.ico"
+        Width="560" SizeToContent="Height" ResizeMode="CanMinimize"
+        Topmost="True" WindowStartupLocation="CenterScreen"
+        Background="#222222" Foreground="White" FontFamily="Segoe UI" FontSize="14"
+        UseLayoutRounding="True">
+    <Window.Resources>
+        <Style TargetType="ScrollViewer" />
+
+        <Style TargetType="ToolTip" />
+
+        <Style TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+
+        <Style TargetType="Button">
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Background" Value="#3D3D3D" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Padding" Value="14,7" />
+            <Setter Property="MinWidth" Value="110" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="border" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="2" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.85" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="border" Property="Opacity" Value="0.7" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Shows and hides the details. -->
+        <Style TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="#B4B4B4" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="border" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="4" Padding="4,4,8,4">
+                            <StackPanel Orientation="Horizontal">
+                                <Path x:Name="arrow" Data="M0,0 L4,4 L0,8" Stroke="{TemplateBinding Foreground}" StrokeThickness="1.5"
+                                      Width="8" Height="8" Margin="2,1,8,0" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5" />
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="arrow" Property="RenderTransform">
+                                    <Setter.Value>
+                                        <RotateTransform Angle="90" />
+                                    </Setter.Value>
+                                </Setter>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="White" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="border" Property="BorderBrush" Value="White" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Text that can be selected but not changed. -->
+        <Style TargetType="TextBox">
+            <Setter Property="IsReadOnly" Value="True" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="SelectionBrush" Value="#A970FF" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <ScrollViewer x:Name="PART_ContentHost" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ScrollArea" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent" />
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style TargetType="ScrollBar">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="MinWidth" Value="12" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ScrollBar">
+                        <Track x:Name="PART_Track" IsDirectionReversed="True">
+                            <Track.DecreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollArea}" />
+                            </Track.DecreaseRepeatButton>
+                            <Track.IncreaseRepeatButton>
+                                <RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollArea}" />
+                            </Track.IncreaseRepeatButton>
+                            <Track.Thumb>
+                                <Thumb>
+                                    <Thumb.Template>
+                                        <ControlTemplate TargetType="Thumb">
+                                            <Border Background="Transparent" Padding="4,0,0,0">
+                                                <Border Background="#6E6E6E" CornerRadius="4" />
+                                            </Border>
+                                        </ControlTemplate>
+                                    </Thumb.Template>
+                                </Thumb>
+                            </Track.Thumb>
+                        </Track>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <StackPanel Margin="24,20,24,20">
+        <TextBlock Text="The overlay ran into a problem and has to close" FontSize="20" FontWeight="SemiBold" />
+
+        <Border Background="#2B2B2B" CornerRadius="6" Padding="16,12" Margin="0,16,0,0">
+            <TextBox x:Name="ReasonText" FontSize="15" MaxHeight="130" AutomationProperties.Name="What went wrong" />
+        </Border>
+
+        <TextBlock Margin="0,16,0,0" Foreground="#B4B4B4"
+                   Text="Starting the app again may be all you need. If this keeps happening, please report it on GitHub. The details are filled in for you, and you can check them before you post. You need a GitHub account." />
+
+        <ToggleButton x:Name="DetailsToggle" Margin="-6,12,0,0" HorizontalAlignment="Left" Content="Technical details"
+                      Checked="DetailsToggle_Changed" Unchecked="DetailsToggle_Changed" />
+
+        <Border x:Name="DetailsPanel" Visibility="Collapsed" Background="#181818" CornerRadius="6" Padding="12,10,6,10" Margin="0,6,0,0">
+            <TextBox x:Name="DetailsText" Height="220" FontFamily="Consolas" FontSize="12" Foreground="#D0D0D0"
+                     AutomationProperties.Name="Technical details" />
+        </Border>
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button x:Name="CopyButton" Content="Copy details" Click="Copy_Click" />
+            <Button Content="Report on GitHub" Background="#8036E8" Margin="8,0,0,0" Click="Report_Click" />
+            <Button Content="Close" IsCancel="True" Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>

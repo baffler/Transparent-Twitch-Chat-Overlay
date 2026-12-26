@@ -6,11 +6,11 @@ using System.Windows.Shell;
 using TransparentTwitchChatWPF.Twitch;
 using TransparentTwitchChatWPF.Utils;
 using TransparentTwitchChatWPF.Helpers;
+using TransparentTwitchChatWPF.View;
 using TransparentTwitchChatWPF.View.Settings;
 using TwitchLib.EventSub.Websockets.Extensions;
 using Velopack;
 using Application = System.Windows.Application;
-using MessageBox = System.Windows.MessageBox;
 
 namespace TransparentTwitchChatWPF
 {
@@ -125,18 +125,7 @@ namespace TransparentTwitchChatWPF
                 mainWindow.Show();
             }
             catch (Exception ex) {
-                var msg = "An exception occurred On Startup. Note you can click on this message box to focus it, then press Ctrl-C to copy the entire message.\n\n" + ex.Message.ToString();
-                if (ex.InnerException != null)
-                {
-                    msg += "\n\n" + ex.InnerException.ToString();
-                }
-                if (ex.StackTrace != null)
-                {
-                    msg += "\n\n" + ex.StackTrace.ToString();
-                }
-
-                MessageBox.Show(msg,
-                    "Click on this message box and press Ctrl-C to copy the entire message");
+                CrashWindow.ShowAndWait(ex);
                 Application.Current.Shutdown();
                 return;
             }
@@ -193,10 +182,8 @@ namespace TransparentTwitchChatWPF
 
         private void CurrentDomain_UnhandledException(object sender, UnhandledExceptionEventArgs e)
         {
-            MessageBox.Show("An unhandled exception occurred. Note you can click on this message box to focus it, then press Ctrl-C to copy the entire message.\n\n" + e.ExceptionObject.ToString(),
-                "Click on this message box and press Ctrl-C to copy the entire message");
-            Application.Current.Shutdown();
-            return;
+            // The app ends by itself after this.
+            CrashWindow.ShowAndWait(e.ExceptionObject as Exception ?? new Exception(e.ExceptionObject.ToString()));
         }
     }
 }
