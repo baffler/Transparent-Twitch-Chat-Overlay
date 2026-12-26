@@ -22,7 +22,8 @@ function loadCustomFont(name) {
   link.rel = 'stylesheet';
   link.href = `https://fonts.googleapis.com/css?family=${fontName}`;
   document.head.appendChild(link);
-  $chat_container.css("font-family", fontName);
+  // Some names only work in quotes, like "8bit Wonder". A list of fonts only works without them.
+  $chat_container.css("font-family", CSS.supports("font-family", fontName) ? fontName : `"${fontName}"`);
 }
 
 function escapeRegExp(string) {

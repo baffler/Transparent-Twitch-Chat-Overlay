@@ -513,10 +513,10 @@ Chat = {
      
       if (typeof Chat.info.font !== 'undefined') {
         const fontValue = String(config.font); // Ensure it's a string
-        const fontIndex = parseInt(fontValue, 10);
+        const fontIndex = Number(fontValue);
 
-        // Check if the string was successfully parsed as a number AND is a valid index
-        if (!isNaN(fontIndex) && fontIndex >= 0 && fontIndex < fonts.length) {
+        // Only digits means it's an index. A custom font name can start with a number too, like "8bit Wonder"
+        if (/^\d+$/.test(fontValue) && fontIndex < fonts.length) {
             // It's a valid index, so get the font name from the array
             Chat.info.font = fontIndex;
             console.log("Chat.info.font = " + fonts[fontIndex]);
