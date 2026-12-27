@@ -39,6 +39,7 @@ namespace TransparentTwitchChatWPF
         private WebView2 webView;
         private bool hasWebView2Runtime = false;
         private bool webViewProcessFailed = false;
+        private readonly BrowserFailures _browserFailures = new();
         private bool _webViewReady = false;
         private bool _isClosed = false;
 
@@ -179,7 +180,7 @@ namespace TransparentTwitchChatWPF
             await SetupWebViewAsync();
         }
 
-        private async Task SetupWebViewAsync()
+        private async Task SetupWebViewAsync(bool isReplacement = false)
         {
             // Create and configure.
             webView = new WebView2
@@ -207,7 +208,8 @@ namespace TransparentTwitchChatWPF
 
             //webView.CoreWebView2InitializationCompleted += webView_CoreWebView2InitializationCompleted;
             webView.NavigationCompleted += webView_NavigationCompleted;
-            webView.CoreWebView2.ProcessFailed += webView_CoreWebView2ProcessFailed;
+            WebView2 browser = webView;
+            browser.CoreWebView2.ProcessFailed += (_, e) => OnBrowserProcessFailed(browser, e);
 
             webView.CoreWebView2.Profile.PreferredColorScheme = CoreWebView2PreferredColorScheme.Auto;
 
@@ -218,7 +220,8 @@ namespace TransparentTwitchChatWPF
             SetupBrowser();
 
             // This ensures the display mode is set only after the browser is fully initialized.
-            SetDisplayMode(WindowDisplayMode.Setup);
+            // A replacement must not bring back borders that the user has hidden.
+            SetDisplayMode(isReplacement ? _currentMode : WindowDisplayMode.Setup);
         }
 
         private void SetupBrowser()
@@ -438,10 +441,46 @@ namespace TransparentTwitchChatWPF
             await ApplyWebPageStyles();
         }
 
-        private void webView_CoreWebView2ProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+        private void OnBrowserProcessFailed(WebView2 browser, CoreWebView2ProcessFailedEventArgs e)
         {
-            webViewProcessFailed = true;
-            this.Close();
+            if (browser != webView || _isClosed) return; // Already replaced, or not needed anymore
+
+            BrowserFix fix = _browserFailures.GetFix(e.ProcessFailedKind, DateTime.UtcNow);
+            Debug.WriteLine($"A widget's WebView2 process failed: {e.ProcessFailedKind}, reason: {e.Reason}, fix: {fix}");
+            if (fix == BrowserFix.None) return;
+
+            string problem = $"'{e.ProcessFailedKind}' Reason: '{e.Reason}'";
+
+            // Done a bit later, because the browser can't be removed while it's still reporting this.
+            Dispatcher.BeginInvoke(() => ReplaceBrowserAsync(browser, fix == BrowserFix.ReplaceAfterAsking ? problem : null));
+        }
+
+        /// <summary>
+        /// Loads the widget again in a new browser. If there's a problem to show, it waits until the user has seen it.
+        /// </summary>
+        private async Task ReplaceBrowserAsync(WebView2 failedBrowser, string problem)
+        {
+            if (problem != null)
+                MessageBox.Show(this, $"The widget \"{DisplayName}\" keeps crashing. Click OK to load it again.\n{problem}", "WebView2 Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+            // Another failure can have replaced it already
+            if (failedBrowser != webView || _isClosed || App.IsShuttingDown) return;
+
+            _webViewReady = false;
+            this.mainWindowGrid.Children.Remove(webView);
+            webView.Dispose();
+
+            try
+            {
+                await SetupWebViewAsync(isReplacement: true);
+            }
+            catch (Exception ex)
+            {
+                // Its settings are kept, so it's back the next time the app starts
+                Debug.WriteLine($"Failed to start a widget's browser again: {ex.Message}");
+                webViewProcessFailed = true;
+                if (!_isClosed) this.Close();
+            }
         }
         #endregion
 
