@@ -791,6 +791,7 @@ Chat = {
         }
       }
     } else if (Chat.info.fade) {
+      removeExpiredLinesOutOfView();
       if (Chat.info.invert) {
         var messageTime = $(".chat_line").eq(-1).data("time");
         if ((Date.now() - messageTime) / 1000 >= Chat.info.fade) {
