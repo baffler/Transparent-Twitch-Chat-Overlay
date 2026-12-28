@@ -299,6 +299,54 @@ function removeRandomQueryString(url) {
   return url.replace(/[?&]v=[^&]+/, "");
 }
 
+// Makes the emotes bigger if the message has nothing else.
+function markEmoteOnlyMessage($message) {
+  // Clone the message content for checking
+  const $messageClone = $('<div>').html($message.html());
+  
+  // Remove all emote images
+  const emotes = $messageClone.find('img.emote, img.emoji');
+  const emoteCount = emotes.length;
+  emotes.remove();
+  
+  // Check if there's any text content left after removing emotes
+  const remainingText = $messageClone.text().trim();
+  
+  // If no text and we have emotes, this is an emote-only message
+  if (remainingText === '' && emoteCount > 0) {
+    // Add a class to the message for styling
+    $message.addClass('emote-only');
+    
+    // Find all emotes and add the large class
+    $message.find('img.emote, img.emoji').addClass('large-emote');
+  }
+}
+
+// Puts each zero-width emote in a container with the emote before it. Returns true if there were
+// any. fixZeroWidthEmotes has to follow once the message is on the page.
+function stackZeroWidthEmotes($message) {
+  var hasZeroWidth = false;
+  const messageNodes = $message.children();
+  messageNodes.each(function (i) {
+    if (
+      i != 0 &&
+      $(this).data("zw") &&
+      ($(messageNodes[i - 1]).hasClass("emote") ||
+        $(messageNodes[i - 1]).hasClass("emoji"))
+    ) {
+      hasZeroWidth = true;
+      var $container = $("<span></span>");
+      $container.addClass("zero-width_container");
+      $container.addClass("staging");
+      $(this).addClass("zero-width");
+      $(this).addClass("staging")
+      $(this).before($container);
+      $container.append(messageNodes[i - 1], this);
+    }
+  });
+  return hasZeroWidth;
+}
+
 async function fixZeroWidthEmotes(messageId) {
   if (!messageId) {
     console.error("[fixZeroWidthEmotes]: No messageId provided.");

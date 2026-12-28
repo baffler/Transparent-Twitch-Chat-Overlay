@@ -170,7 +170,7 @@ Chat = {
     seventvPaints: {},
     seventvCheckers: {},
     seventvPersonalEmotes: {},
-    seventvNoUsers: {},
+    seventvPersonalLoading: {},
     seventvNonSubs: {},
     colors: {},
     cheers: {},
@@ -306,46 +306,105 @@ Chat = {
     });
   },
 
-  loadPersonalEmotes: async function (channelID) {
-    var subbed = await isUserSubbed(channelID);
-    if (!subbed) {
-      return;
-    }
-    const emoteSetIDs = [];
-    // var nnysNum = 0;
+  loadPersonalEmotes: async function (userID) {
+    // Someone who writes several messages in a row needs only one lookup
+    if (Chat.info.seventvPersonalLoading[userID]) return;
+    Chat.info.seventvPersonalLoading[userID] = true;
 
     try {
-      const userResponse = await getPersonalEmoteData(channelID);
+      const user = await getPersonalEmoteSets(userID);
 
-      userResponse?.emote_sets?.forEach((emoteSet) => {
-        if (emoteSet.flags === 4 || emoteSet.flags === 11) {
-          if (!emoteSetIDs.includes(emoteSet.id)) {
-            emoteSetIDs.push(emoteSet.id);
-          }
+      if (!user.subscribed) {
+        Chat.info.seventvNonSubs[userID] = true;
+        return;
+      }
+
+      if (!Chat.info.seventvCheckers[userID]) {
+        Chat.info.seventvCheckers[userID] = { enabled: true, timestamp: Date.now() };
+      }
+
+      const newEmotes = {};
+      (await getEmotesFromSets(user.emoteSetIDs)).forEach((emote) => {
+        const personalEmote = readSevenEmote(emote);
+        if (personalEmote && !newEmotes[emote.name]) {
+          newEmotes[emote.name] = personalEmote;
         }
       });
 
-      const newEmotes = {};
+      Chat.info.seventvPersonalEmotes[userID] = newEmotes;
 
-      for (let i = 0; i < emoteSetIDs.length; i++) {
-        const emoteSetResponse = await $.getJSON(
-          addRandomQueryString(
-            "https://7tv.io/v3/emote-sets/" + encodeURIComponent(emoteSetIDs[i])
-          )
-        );
-
-        emoteSetResponse?.emotes?.forEach((emote) => {
-          const personalEmote = readSevenEmote(emote);
-          if (personalEmote && !newEmotes[emote.name]) {
-            newEmotes[emote.name] = personalEmote;
-          }
-        });
-      }
-
-      Chat.info.seventvPersonalEmotes[channelID] = newEmotes;
+      Chat.showPersonalEmotes(userID);
+      // Again for messages that were still waiting to be drawn, or sliding in
+      setTimeout(() => Chat.showPersonalEmotes(userID), 1000);
     } catch (error) {
       // console.error("Error loading personal emotes: ", error);
+    } finally {
+      delete Chat.info.seventvPersonalLoading[userID];
     }
+  },
+
+  // Personal emotes are looked up when someone first writes, so the first messages are drawn
+  // without them. This puts them into the messages that are still on screen.
+  showPersonalEmotes: function (userID) {
+    const emotes = Chat.info.seventvPersonalEmotes[userID];
+    if (!emotes || Object.keys(emotes).length === 0) return;
+
+    $('.chat_line[data-user-id="' + $.escapeSelector(userID) + '"]').each(function () {
+      const $message = $(this).find(".message");
+      let changed = false;
+
+      // Only the plain text. Mentions and cheers are in elements of their own.
+      $message.children(".text-content").each(function () {
+        const parts = this.textContent.split(/(\s+)/);
+        if (!parts.some((part) => Object.hasOwn(emotes, part))) return;
+
+        const nodes = [];
+        let text = "";
+        const addText = () => {
+          if (text.trim()) {
+            nodes.push($('<span class="text-content"></span>').text(text)[0]);
+          } else if (text) {
+            nodes.push(document.createTextNode(text));
+          }
+          text = "";
+        };
+
+        parts.forEach((part) => {
+          if (!Object.hasOwn(emotes, part)) {
+            text += part;
+            return;
+          }
+          addText();
+          const $emote = $('<img class="emote"/>');
+          if (emotes[part].zeroWidth) $emote.attr("data-zw", "true");
+          nodes.push($emote.attr("src", emotes[part].image)[0]);
+        });
+        addText();
+
+        this.replaceWith(...nodes);
+        changed = true;
+      });
+
+      if (!changed) return;
+
+      // Emotes next to each other have no space between them, same as in write
+      const isEmote = (node) => $(node).is(".emote, .zero-width_container");
+      $message.contents().each(function () {
+        if (
+          this.nodeType === 3 && !this.nodeValue.trim() &&
+          isEmote(this.previousSibling) && isEmote(this.nextSibling)
+        ) {
+          this.remove();
+        }
+      });
+
+      if (Chat.info.bigSoloEmotes) markEmoteOnlyMessage($message);
+
+      if ($message.find("[data-zw]").length > 0) {
+        $message.find(".zero-width_container").children().unwrap();
+        if (stackZeroWidthEmotes($message)) fixZeroWidthEmotes(this.dataset.id);
+      }
+    });
   },
 
   loadPronounTypes: function() {
@@ -1179,6 +1238,7 @@ Chat = {
       }
 	  
       $chatLine.attr("data-nick", nick);
+      $chatLine.attr("data-user-id", info["user-id"]);
       $chatLine.attr("data-time", Date.now());
       $chatLine.attr("data-id", info.id);
       var $userInfo = $("<span></span>");
@@ -1661,48 +1721,10 @@ Chat = {
       }
       $message.html(message);
 
-      if (Chat.info.bigSoloEmotes) {
-        // Clone the message content for checking
-        const $messageClone = $('<div>').html($message.html());
-        
-        // Remove all emote images
-        const emotes = $messageClone.find('img.emote, img.emoji');
-        const emoteCount = emotes.length;
-        emotes.remove();
-        
-        // Check if there's any text content left after removing emotes
-        const remainingText = $messageClone.text().trim();
-        
-        // If no text and we have emotes, this is an emote-only message
-        if (remainingText === '' && emoteCount > 0) {
-          // Add a class to the message for styling
-          $message.addClass('emote-only');
-          
-          // Find all emotes and add the large class
-          $message.find('img.emote, img.emoji').addClass('large-emote');
-        }
-      }
+      if (Chat.info.bigSoloEmotes) markEmoteOnlyMessage($message);
 
       // Writing zero-width emotes
-      var hasZeroWidth = false;
-      messageNodes = $message.children();
-      messageNodes.each(function (i) {
-        if (
-          i != 0 &&
-          $(this).data("zw") &&
-          ($(messageNodes[i - 1]).hasClass("emote") ||
-            $(messageNodes[i - 1]).hasClass("emoji"))
-        ) {
-          hasZeroWidth = true;
-          var $container = $("<span></span>");
-          $container.addClass("zero-width_container");
-          $container.addClass("staging");
-          $(this).addClass("zero-width");
-          $(this).addClass("staging")
-          $(this).before($container);
-          $container.append(messageNodes[i - 1], this);
-        }
-      });
+      var hasZeroWidth = stackZeroWidthEmotes($message);
       message = $message.html() + "</span>"
       $message.html($message.html().trim());
 
@@ -2109,7 +2131,6 @@ Chat = {
 
               if (
                 !Chat.info.seventvPersonalEmotes[message.tags["user-id"]] &&
-                !Chat.info.seventvNoUsers[message.tags["user-id"]] &&
                 !Chat.info.seventvNonSubs[message.tags["user-id"]]
               ) {
                 Chat.loadPersonalEmotes(message.tags["user-id"]);
@@ -2117,7 +2138,6 @@ Chat = {
 
               if (
                 !Chat.info.seventvPaints[nick] &&
-                !Chat.info.seventvNoUsers[message.tags["user-id"]] &&
                 !Chat.info.seventvNonSubs[message.tags["user-id"]]
               ) {
                 Chat.loadUserPaints(nick, message.tags["user-id"]);
