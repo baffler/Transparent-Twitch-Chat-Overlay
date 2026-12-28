@@ -142,15 +142,8 @@ function seven_ws(channel) {
                             if (emoteEvent.d.body.pushed && emoteEvent.d.body.pushed.length > 0) {
                                 console.log(`[${channel}] Added: ${emoteEvent.d.body.pushed[0].value.name}`);
                                 SendInfoText(`Added: ${emoteEvent.d.body.pushed[0].value.name}`);
-                                const emoteData = emoteEvent.d.body.pushed[0].value.data.host.files.pop();
-                                var link = `https:${emoteEvent.d.body.pushed[0].value.data.host.url}/${emoteData.name}`;
-                                // if link ends in .gif replace with .webp
-                                if (link.endsWith(".gif")) link = link.replace(".gif", ".webp")
-                                Chat.info.emotes[emoteEvent.d.body.pushed[0].value.name] = {
-                                    id: emoteEvent.d.body.pushed[0].value.id,
-                                    image: link,
-                                    zeroWidth: emoteEvent.d.body.pushed[0].value.data.flags == 256,
-                                };
+                                const sevenEmote = readSevenEmote(emoteEvent.d.body.pushed[0].value);
+                                if (sevenEmote) Chat.info.emotes[emoteEvent.d.body.pushed[0].value.name] = sevenEmote;
                             } else if (emoteEvent.d.body.pulled && emoteEvent.d.body.pulled.length > 0) {
                                 console.log(`[${channel}] Removed: ${emoteEvent.d.body.pulled[0].old_value.name}`);
                                 SendInfoText(`Removed: ${emoteEvent.d.body.pulled[0].old_value.name}`);
@@ -200,15 +193,8 @@ function seven_ws(channel) {
                                 console.log(`[${channel}] Renamed: ${emoteEvent.d.body.updated[0].old_value.name} to ${emoteEvent.d.body.updated[0].value.name}`);
                                 SendInfoText(`Renamed: ${emoteEvent.d.body.updated[0].old_value.name} to ${emoteEvent.d.body.updated[0].value.name}`);
                                 delete Chat.info.emotes[emoteEvent.d.body.updated[0].old_value.name];
-                                const emoteData = emoteEvent.d.body.updated[0].value.data.host.files.pop();
-                                var link = `https:${emoteEvent.d.body.updated[0].value.data.host.url}/${emoteData.name}`;
-                                // if link ends in .gif replace with .webp
-                                if (link.endsWith(".gif")) link = link.replace(".gif", ".webp")
-                                Chat.info.emotes[emoteEvent.d.body.updated[0].value.name] = {
-                                    id: emoteEvent.d.body.updated[0].value.id,
-                                    image: `https:${emoteEvent.d.body.updated[0].value.data.host.url}/${emoteData.name}`,
-                                    zeroWidth: emoteEvent.d.body.updated[0].value.data.flags == 256,
-                                };
+                                const sevenEmote = readSevenEmote(emoteEvent.d.body.updated[0].value);
+                                if (sevenEmote) Chat.info.emotes[emoteEvent.d.body.updated[0].value.name] = sevenEmote;
                             } else {
                                 console.log(`Unknown event: ${event.data}`);
                             }

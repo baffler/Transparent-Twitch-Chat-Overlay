@@ -288,15 +288,8 @@ Chat = {
     $.getJSON(addRandomQueryString("https://7tv.io/v3/emote-sets/global")).done(
       (res) => {
         res?.emotes?.forEach((emote) => {
-          const emoteData = emote.data.host.files.pop();
-          var link = `https:${emote.data.host.url}/${emoteData.name}`;
-          // if link ends in .gif replace with .webp
-          if (link.endsWith(".gif")) link = link.replace(".gif", ".webp")
-          Chat.info.emotes[emote.name] = {
-            id: emote.id,
-            image: link,
-            zeroWidth: emote.data.flags == 256,
-          };
+          const sevenEmote = readSevenEmote(emote);
+          if (sevenEmote) Chat.info.emotes[emote.name] = sevenEmote;
         });
       }
     );
@@ -307,15 +300,8 @@ Chat = {
       )
     ).done((res) => {
       res?.emote_set?.emotes?.forEach((emote) => {
-        const emoteData = emote.data.host.files.pop();
-        var link = `https:${emote.data.host.url}/${emoteData.name}`;
-        // if link ends in .gif replace with .webp
-        if (link.endsWith(".gif")) link = link.replace(".gif", ".webp")
-        Chat.info.emotes[emote.name] = {
-          id: emote.id,
-          image: link,
-          zeroWidth: emote.data.flags == 256,
-        };
+        const sevenEmote = readSevenEmote(emote);
+        if (sevenEmote) Chat.info.emotes[emote.name] = sevenEmote;
       });
     });
   },
@@ -349,18 +335,9 @@ Chat = {
         );
 
         emoteSetResponse?.emotes?.forEach((emote) => {
-          const emoteData = emote.data.host.files.pop();
-          var link = `https:${emote.data.host.url}/${emoteData.name}`;
-          // if link ends in .gif replace with .webp
-          if (link.endsWith(".gif")) link = link.replace(".gif", ".webp")
-          const personalEmote = {
-            name: emote.name,
-            id: emote.id,
-            image: link,
-            zeroWidth: emote.data.flags == 256,
-          };
-          if (!newEmotes[personalEmote.name]) {
-            newEmotes[personalEmote.name] = personalEmote;
+          const personalEmote = readSevenEmote(emote);
+          if (personalEmote && !newEmotes[emote.name]) {
+            newEmotes[emote.name] = personalEmote;
           }
         });
       }

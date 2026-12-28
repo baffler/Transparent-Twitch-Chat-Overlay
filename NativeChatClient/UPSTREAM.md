@@ -70,6 +70,7 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - Since 1.0.8 chat says why it isn't working: `ShowChatProblem` in `src/v2/utils.js` covers a missing or wrong channel, no connection, and startup errors. The app covers missing, mismatched, or unresponsive chat files. New failure paths should show a message too.
 - Since 1.0.9 the settings page (`src/index.html`) is TTCO's own Appearance page, not Cyan Chat's website. Its preview loads the style files in `src/v2/styles` and follows `Chat.load` and `Chat.write`, so a style change there shows up in both. The URL generator, Coloris and the page's own copies of the chat styles are gone.
 - Since 1.0.11 there is no webpack and there are no npm packages. `build.js` copies the pages and the files they link to, plus `src/v2/styles` and `src/fonts/webfonts`, into `dist`. A file the chat loads by name from anywhere else must be added there.
+- Since 1.0.14 7TV emotes are read by `readSevenEmote` in `src/v2/sevenAPI.js`. Upstream takes the last image straight from the list, so one emote without images stops the rest of the set from loading.
 - `dist` isn't in git. After pulling or changing the client, run `npm run build` here before building the app. The app build stops if `dist` is a different version than `package.json`.
 
 ## License Notes
