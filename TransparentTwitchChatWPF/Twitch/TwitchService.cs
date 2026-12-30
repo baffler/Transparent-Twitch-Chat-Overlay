@@ -11,6 +11,7 @@ using System.Windows.Threading;
 using TwitchLib.Api;
 using TwitchLib.Api.Auth;
 using TwitchLib.Api.Core.Enums;
+using TwitchLib.Api.Core.Exceptions;
 using TwitchLib.Api.Helix.Models.Users.GetUsers;
 using TwitchLib.EventSub.Core.SubscriptionTypes.Channel;
 using TwitchLib.EventSub.Websockets;
@@ -44,10 +45,9 @@ public class TwitchService : IHostedService, IDisposable
 
     private readonly Random _random = new Random();
 
-    // Reconnection strategy parameters
-    private const int MaxReconnectAttempts = 7;  // Maximum number of times to try reconnecting
-    private const int BaseDelayMilliseconds = 1000; // Initial delay: 1 second
-    private const int MaxDelayMilliseconds = 60000; // Maximum delay: 1 minute
+    private EventSubRetries _retries = new();
+    private CancellationTokenSource _stopEventSub = new();
+    private bool _toldUserItWorks;
 
     private bool _disposedValue; // To detect redundant calls
 
@@ -91,12 +91,15 @@ public class TwitchService : IHostedService, IDisposable
         _userId = userId;
         _logger.LogInformation("_eventSubWebsocketClient _userId set to: " + userId);
 
-        await _eventSubWebsocketClient.ConnectAsync();
+        CancellationToken stopped = _stopEventSub.Token;
+        if (!await _eventSubWebsocketClient.ConnectAsync())
+            await RetryAsync(stopped);
     }
 
     public async Task StopAsync(CancellationToken cancellationToken)
     {
         _logger.LogInformation("Stopping _eventSubWebsocketClient...");
+        _stopEventSub.Cancel();
         await _eventSubWebsocketClient.DisconnectAsync();
     }
 
@@ -112,21 +115,10 @@ public class TwitchService : IHostedService, IDisposable
         if (!string.IsNullOrEmpty(oAuth))
         {
             _api.Settings.AccessToken = oAuth;
+            if (!await ValidateAuthTokenAsync(oAuth)) return;
             await FetchUserDataAsync();
-            await ValidateAuthTokenAsync(oAuth);
             InitEventSub();
         }
-    }
-
-    private async void TwitchConnection_AccessTokenResponse(object? sender, string e)
-    {
-        App.Settings.GeneralSettings.OAuthToken = e;
-        App.Settings.Persist();
-
-        _api.Settings.AccessToken = e;
-        await FetchUserDataAsync();
-        await ValidateAuthTokenAsync(e);
-        InitEventSub();
     }
 
     private async Task FetchUserDataAsync()
@@ -138,8 +130,8 @@ public class TwitchService : IHostedService, IDisposable
         }
         catch (Exception e)
         {
-            //Growl.Error("Error returned: " + e.Message);
-            Growl.Warning("The Twitch connection may be invalid or expired, try reconnecting in settings.");
+            // Twitch already accepted the login, so this is only a hiccup. The channel ID is saved from last time.
+            _logger.LogWarning($"Could not get the Twitch user: {e.GetType().Name}");
         }
     }
 
@@ -165,7 +157,8 @@ public class TwitchService : IHostedService, IDisposable
         });
     }
 
-    private async Task ValidateAuthTokenAsync(string accessToken)
+    /// <summary>Returns false if Twitch says the login doesn't work anymore.</summary>
+    private async Task<bool> ValidateAuthTokenAsync(string accessToken)
     {
         try
         {
@@ -173,18 +166,22 @@ public class TwitchService : IHostedService, IDisposable
             if (t != null)
             {
                 AuthTokenValidatedCallback(t);
-            }
-            else
-            {
-                Growl.Warning("Could not validate the access token. The Twitch connection may need to be reconnected in settings.");
+                return true;
             }
         }
-        catch (Exception e)
+        catch (Exception e) when (!IsRefused(e))
         {
-            //Growl.Error("Error returned: " + e.Message);
-            Growl.Warning("Auth token invalid. The Twitch connection may be expired, try reconnecting in settings.");
+            // Twitch couldn't be reached, which says nothing about the login.
+            _logger.LogWarning($"Could not check the Twitch login: {e.GetType().Name}");
+            return true;
         }
+
+        Growl.Warning("Your Twitch login has expired, so channel point redemptions won't show. Connect your Twitch account again in the settings.");
+        return false;
     }
+
+    private static bool IsRefused(Exception e) =>
+        e is BadScopeException or BadTokenException or TokenExpiredException;
 
     private void AuthTokenValidatedCallback(ValidateAccessTokenResponse e)
     {
@@ -237,6 +234,9 @@ public class TwitchService : IHostedService, IDisposable
         _eventSubWebsocketClient.ChannelChatMessage += _eventSubWebsocketClient_ChannelChatMessage;
 
         _isEventSubInit = true;
+        _retries = new EventSubRetries();
+        _stopEventSub = new CancellationTokenSource();
+        _toldUserItWorks = false;
 
         _logger.LogInformation("Connecting to EventSub...");
         _ = StartAsync(CancellationToken.None);
@@ -246,15 +246,18 @@ public class TwitchService : IHostedService, IDisposable
     {
         _logger.LogInformation("User requested disabling Event Sub.");
 
-        // Stop the active service (which disconnects the websocket)
-        _ = StopAsync(CancellationToken.None);
+        _ = StopEventSubAsync();
+    }
 
-        // Reset internal state flags
+    private async Task StopEventSubAsync()
+    {
+        // Unsubscribe first, so closing the connection doesn't make it reconnect.
+        UnsubscribeFromEvents();
         _isEventSubInit = false;
         _userId = null;
 
-        // Unsubscribe from events now that we are disconnected
-        UnsubscribeFromEvents();
+        // Stop the active service (which disconnects the websocket)
+        await StopAsync(CancellationToken.None);
     }
 
     private async Task _eventSubWebsocketClient_ChannelChatMessage(object sender, ChannelChatMessageArgs args)
@@ -287,103 +290,137 @@ public class TwitchService : IHostedService, IDisposable
     private async Task OnWebsocketConnected(object sender, WebsocketConnectedArgs e)
     {
         _logger.LogInformation($"Websocket {_eventSubWebsocketClient.SessionId} connected!");
-        Growl.Info("Twitch EventSub connection established successfully.");
 
-        if (!e.IsRequestedReconnect)
+        // Twitch moves the subscriptions to the new connection when it asks for a reconnect.
+        if (e.IsRequestedReconnect) return;
+
+        CancellationToken stopped = _stopEventSub.Token;
+        string userId = _userId;
+        string sessionId = _eventSubWebsocketClient.SessionId;
+
+        // subscribe to topics
+        try
         {
-            // subscribe to topics
             // create condition Dictionary
             // need BOTH broadcaster and moderator values or EventSub returns an Error!
-            var condition = new Dictionary<string, string> { { "broadcaster_user_id", _userId }, { "moderator_user_id", _userId } };
+            var condition = new Dictionary<string, string> { { "broadcaster_user_id", userId }, { "moderator_user_id", userId } };
             // Create and send EventSubscription
             await _api.Helix.EventSub.CreateEventSubSubscriptionAsync(
                     "channel.channel_points_custom_reward_redemption.add", 
                     "1", 
                     condition, 
                     EventSubTransportMethod.Websocket,
-                    _eventSubWebsocketClient.SessionId, 
+                    sessionId, 
                     accessToken: App.Settings.GeneralSettings.OAuthToken
                 );
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning($"[Twitch EventSub] Could not subscribe to redemptions: {ex.GetType().Name}: {ex.Message}");
+            if (stopped.IsCancellationRequested) return;
 
+            // Twitch closes a connection without subscriptions after 10 seconds, and then this tries again.
+            // That can't help when Twitch refused the login. It would only reconnect forever.
+            if (IsRefused(ex))
+            {
+                await StopEventSubAsync();
+                Growl.Warning("Twitch refused to send channel point redemptions, so they won't show. Connect your Twitch account again in the settings.");
+            }
+            return;
+        }
+
+        if (stopped.IsCancellationRequested) return;
+
+        _retries.SetWorking(DateTime.UtcNow);
+        if (!_toldUserItWorks)
+        {
+            _toldUserItWorks = true;
+            Growl.Info("Twitch EventSub connection established successfully.");
+        }
+
+        // Nothing uses these messages yet, so redemptions go on without them.
+        try
+        {
             var conditionChatMessage = new Dictionary<string, string> {
-                { "broadcaster_user_id", _userId },
-                { "user_id", _userId }
+                { "broadcaster_user_id", userId },
+                { "user_id", userId }
             };
             await _api.Helix.EventSub.CreateEventSubSubscriptionAsync(
                     "channel.chat.message", 
                     "1", 
                     conditionChatMessage, 
                     EventSubTransportMethod.Websocket,
-                    _eventSubWebsocketClient.SessionId, 
+                    sessionId, 
                     accessToken: App.Settings.GeneralSettings.OAuthToken
                 );
-
-            //await _twitchApi.Helix.EventSub.CreateEventSubSubscriptionAsync("channel.channel_points_automatic_reward_redemption.add", "2", condition, EventSubTransportMethod.Websocket,
-            //_eventSubWebsocketClient.SessionId, accessToken: App.SettingsObject.GeneralSettings.OAuthToken);
-            // for special Events you need to additionally add the AccessToken of the ChannelOwner to the request.
-            // https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/
         }
+        catch (Exception ex)
+        {
+            _logger.LogWarning($"[Twitch EventSub] Could not subscribe to chat messages: {ex.GetType().Name}: {ex.Message}");
+        }
+
+        //await _twitchApi.Helix.EventSub.CreateEventSubSubscriptionAsync("channel.channel_points_automatic_reward_redemption.add", "2", condition, EventSubTransportMethod.Websocket,
+        //_eventSubWebsocketClient.SessionId, accessToken: App.SettingsObject.GeneralSettings.OAuthToken);
+        // for special Events you need to additionally add the AccessToken of the ChannelOwner to the request.
+        // https://dev.twitch.tv/docs/eventsub/eventsub-subscription-types/
     }
 
     private async Task OnWebsocketDisconnected(object sender, EventArgs e)
     {
         _logger.LogWarning($"[Twitch EventSub] Websocket {_eventSubWebsocketClient.SessionId} disconnected!");
+        await RetryAsync(_stopEventSub.Token);
+    }
 
-        for (int attempt = 0; attempt < MaxReconnectAttempts; attempt++)
+    private async Task RetryAsync(CancellationToken stopped)
+    {
+        while (!stopped.IsCancellationRequested && _retries.GetDelay(DateTime.UtcNow) is TimeSpan delay)
         {
-            // Calculate exponential backoff delay
-            // Formula: BaseDelay * (2^attempt)
-            double exponentialDelay = BaseDelayMilliseconds * Math.Pow(2, attempt);
-
             // Add jitter: a random small duration (e.g., 0 to 1 second) to prevent thundering herd
-            int jitter = _random.Next(0, 1000);
+            delay += TimeSpan.FromMilliseconds(_random.Next(0, 1000));
 
-            // Calculate total delay, ensuring it doesn't exceed MaxDelayMilliseconds
-            int delayMilliseconds = (int)Math.Min(exponentialDelay + jitter, MaxDelayMilliseconds);
-
-            _logger.LogInformation($"[Twitch EventSub] Reconnect attempt {attempt + 1}/{MaxReconnectAttempts}. Waiting {delayMilliseconds}ms before next attempt...");
-            await Task.Delay(delayMilliseconds);
+            _logger.LogInformation($"[Twitch EventSub] Waiting {delay.TotalSeconds:0.0}s before the next reconnect attempt...");
+            try
+            {
+                await Task.Delay(delay, stopped);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
 
             try
             {
-                _logger.LogInformation($"[Twitch EventSub] Attempting to reconnect (Attempt {attempt + 1})...");
                 if (await _eventSubWebsocketClient.ReconnectAsync())
-                {
-                    _logger.LogInformation($"[Twitch EventSub] Websocket {_eventSubWebsocketClient.SessionId} reconnected successfully on attempt {attempt + 1}!");
                     return; // Successfully reconnected, exit the method.
-                }
-                else
-                {
-                    _logger.LogInformation($"[Twitch EventSub] Websocket {_eventSubWebsocketClient.SessionId} reconnect attempt {attempt + 1} failed.");
-                }
+
+                _logger.LogInformation("[Twitch EventSub] Reconnect attempt failed.");
             }
             catch (Exception ex)
             {
-                // Log the exception details. Consider specific exception types for different handling.
-                _logger.LogInformation($"[Twitch EventSub] Websocket {_eventSubWebsocketClient.SessionId} reconnect attempt {attempt + 1} threw an exception: {ex.Message}");
-                // Depending on the exception, might want to break the loop earlier
-                // (e.g., for authentication failures or other non-recoverable errors).
+                _logger.LogInformation($"[Twitch EventSub] Reconnect attempt threw an exception: {ex.Message}");
             }
         }
 
-        _logger.LogWarning($"[Twitch EventSub] Websocket {_eventSubWebsocketClient.SessionId} failed to reconnect after {MaxReconnectAttempts} attempts. Stopping retry efforts for this disconnection event.");
-        // TODO: At this point, notify the user, log a more critical error, or transition to an offline state.
+        if (stopped.IsCancellationRequested) return;
 
+        _logger.LogWarning("[Twitch EventSub] Failed to reconnect. Stopping retry efforts.");
+
+        // This lets it start again when the chat reloads.
+        await StopEventSubAsync();
         Growl.Error("Twitch EventSub connection lost. Please check your internet connection or Twitch Connection settings.");
     }
 
-    private async Task OnWebsocketReconnected(object sender, EventArgs e)
+    // Reconnecting and errors only go to the log. On a bad connection they would fill the chat.
+    private Task OnWebsocketReconnected(object sender, EventArgs e)
     {
         _logger.LogInformation($"Websocket {_eventSubWebsocketClient.SessionId} reconnected");
-        Growl.Info("Twitch EventSub connection re-established successfully.");
+        return Task.CompletedTask;
     }
 
-    private async Task OnErrorOccurred(object sender, ErrorOccuredArgs e)
+    private Task OnErrorOccurred(object sender, ErrorOccuredArgs e)
     {
-        //LogService.Instance.ChannelChatStatus.IsConnected = true;
-
-        _logger.LogInformation($"Websocket {_eventSubWebsocketClient.SessionId} - Error occurred!\n{e.Message}\n{e.Exception}");
-        Growl.Error($"Twitch EventSub Error: {e.Message}");
+        _logger.LogWarning($"Websocket {_eventSubWebsocketClient.SessionId} - Error occurred!\n{e.Message}\n{e.Exception}");
+        return Task.CompletedTask;
     }
 
     // --- Cleanup Methods -------------------------------------------------------------
@@ -392,8 +429,7 @@ public class TwitchService : IHostedService, IDisposable
     {
         _logger.LogInformation("User requested Twitch disconnection.");
 
-        // Stop the active service (which disconnects the websocket)
-        await StopAsync(CancellationToken.None);
+        await StopEventSubAsync();
 
         // Clear sensitive data and settings
         App.Settings.GeneralSettings.ChannelID = string.Empty;
@@ -404,14 +440,6 @@ public class TwitchService : IHostedService, IDisposable
         TwitchConnectionStatus = "Not Connected";
         AuthTokenExpiration = "...";
         ProfileImage = null; // Or a default image
-
-        // Reset internal state flags
-        _isEventSubInit = false;
-        _userId = null;
-
-        //    Unsubscribe from events now that we are disconnected
-        //    This prevents handlers from running in a disconnected state.
-        UnsubscribeFromEvents();
     }
 
     private void UnsubscribeFromEvents()
