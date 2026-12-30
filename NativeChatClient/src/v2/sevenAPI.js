@@ -21,6 +21,26 @@ async function retry(fn, retries = 2, delayMs = 5000) {
   }
 }
 
+// Reads one emote from a 7TV emote set or event. Returns null if there's no emote data to show.
+// 7TV sometimes sends an emote without its list of images. That must not throw, because callers
+// loop over whole sets and every emote after it would be lost.
+function readSevenEmote(emote) {
+  if (!emote?.id || !emote.data) return null;
+
+  const host = emote.data.host;
+  const file = host?.files?.at(-1);
+  const image =
+    host?.url && file?.name
+      ? `https:${host.url}/${file.name}`.replace(/\.gif$/, ".webp")
+      : `https://cdn.7tv.app/emote/${encodeURIComponent(emote.id)}/4x.webp`;
+
+  return {
+    id: emote.id,
+    image: image,
+    zeroWidth: emote.data.flags == 256,
+  };
+}
+
 async function getUserInfo(twitchUserId) {
   return retry(async () => {
     const response = await fetch(
@@ -57,20 +77,6 @@ async function getUserInfo(twitchUserId) {
       };
     }
   });
-}
-
-async function isUserSubbed(twitchUserId) {
-  const user = await getUserInfo(twitchUserId);
-  var subbed = true;
-  if (user.roles) {
-    if (!user.roles.includes(sevenTvSubRoleID)) {
-      subbed = false;
-      Chat.info.seventvNonSubs[twitchUserId] = true;
-    }
-  } else {
-    Chat.info.seventvNoUsers[twitchUserId] = true;
-  }
-  return subbed;
 }
 
 async function getCosmeticDetails(ids) {
@@ -133,18 +139,8 @@ async function getCosmeticDetails(ids) {
   });
 }
 
-async function getPersonalEmoteData(id) {
+async function sevenQuery(query) {
   return retry(async () => {
-    const query = `
-    query MyQuery {
-      userByConnection(id: "${id}", platform: TWITCH) {
-        emote_sets(entitled: true) {
-          id
-          name
-          flags
-        }
-      }
-    }`;
     const response = await fetch(
       addRandomQueryString("https://7tv.io/v3/gql"),
       {
@@ -156,9 +152,51 @@ async function getPersonalEmoteData(id) {
       }
     );
 
-    const data = await response.json();
-    return data.data.userByConnection;
+    const result = await response.json();
+    if (!result.data) throw new Error("7TV didn't answer the query");
+    return result.data;
   });
+}
+
+// Says if a chatter subscribes to 7TV, and which emote sets are personal to them. This runs for
+// everyone who writes, so it must stay small: a full 7TV profile can be over a megabyte.
+async function getPersonalEmoteSets(twitchUserId) {
+  const data = await sevenQuery(`
+    query MyQuery {
+      userByConnection(id: "${twitchUserId}", platform: TWITCH) {
+        roles
+        emote_sets(entitled: true) {
+          id
+          flags
+        }
+      }
+    }`);
+  const user = data.userByConnection;
+  const emoteSets = user?.emote_sets || [];
+
+  return {
+    subscribed: (user?.roles || []).includes(sevenTvSubRoleID),
+    emoteSetIDs: [
+      ...new Set(
+        emoteSets
+          .filter((emoteSet) => emoteSet.flags === 4 || emoteSet.flags === 11)
+          .map((emoteSet) => emoteSet.id)
+      ),
+    ],
+  };
+}
+
+// Gets the emotes of several sets in one request.
+async function getEmotesFromSets(emoteSetIDs) {
+  if (emoteSetIDs.length === 0) return [];
+
+  const sets = emoteSetIDs.map(
+    (id, i) => `set${i}: emoteSet(id: "${id}") {
+        emotes { id name data { id flags host { url files { name } } } }
+      }`
+  );
+  const data = await sevenQuery(`query MyQuery { ${sets.join(" ")} }`);
+  return emoteSetIDs.flatMap((id, i) => data["set" + i]?.emotes || []);
 }
 
 async function getEmoteSetsData(id) {

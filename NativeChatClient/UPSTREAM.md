@@ -71,6 +71,8 @@ Before changing this contract, update both the WPF provider and the NativeChat c
 - Since 1.0.9 the settings page (`src/index.html`) is TTCO's own Appearance page, not Cyan Chat's website. Its preview loads the style files in `src/v2/styles` and follows `Chat.load` and `Chat.write`, so a style change there shows up in both. The URL generator, Coloris and the page's own copies of the chat styles are gone.
 - Since 1.0.11 there is no webpack and there are no npm packages. `build.js` copies the pages and the files they link to, plus `src/v2/styles` and `src/fonts/webfonts`, into `dist`. A file the chat loads by name from anywhere else must be added there.
 - Since 1.0.13 messages are removed when they're 2000 pixels past the edge of the window, not when they touch it (`PRUNE_DISTANCE` in `src/v2/utils.js`). Upstream's rule removed long messages right away.
+- Since 1.0.14 7TV emotes are read by `readSevenEmote` in `src/v2/sevenAPI.js`. Upstream takes the last image straight from the list, so one emote without images stops the rest of the set from loading.
+- Since 1.0.14 personal 7TV emotes come from two small queries instead of the chatter's full 7TV profile, and `Chat.showPersonalEmotes` puts them into messages that are already on screen.
 - `dist` isn't in git. After pulling or changing the client, run `npm run build` here before building the app. The app build stops if `dist` is a different version than `package.json`.
 
 ## License Notes
