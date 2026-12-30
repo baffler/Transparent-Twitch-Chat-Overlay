@@ -1970,24 +1970,52 @@ Chat = {
     }, 20000);
   },
 
+  // A connection can stop working without being closed, for example after a network change.
+  // Then no more messages arrive and nothing says so. Twitch always answers a PING,
+  // so ask when it has been quiet for a minute, and connect again if there's no answer.
+  watchConnection: function (socket, connectAgain) {
+    clearInterval(Chat.watchTimer);
+    Chat.watchTimer = setInterval(function () {
+      if (!Chat.socketOpen) return;
+
+      if (Date.now() - Chat.lastReceived < 60000) {
+        Chat.askedForAnswer = false;
+      } else if (!Chat.askedForAnswer) {
+        Chat.askedForAnswer = true;
+        socket.send("PING ttco\r\n");
+      } else {
+        console.warn("Native Chat: Twitch stopped answering, connecting again");
+        Chat.socketOpen = false;
+        Chat.expectJoin();
+        // Closing a dead connection can take very long, so don't wait for it.
+        socket.close();
+        connectAgain();
+      }
+    }, 30000);
+  },
+
   connect: function (channel) {
     Chat.info.channel = channel;
     Chat.expectJoin();
     var title = $(document).prop("title");
     $(document).prop("title", title + Chat.info.channel);
 
-    Chat.load(function () {
-      SendInfoText("Starting Native Chat");
+    Chat.load(function openSocket() {
+      if (!Chat.info.connected) SendInfoText("Starting Native Chat");
       console.log("Native Chat: Connecting to IRC server...");
       var socket = new ReconnectingWebSocket(
         "wss://irc-ws.chat.twitch.tv",
         "irc",
         { reconnectInterval: 2000 }
       );
+      // The one before it can still close or receive something later, and that has to be ignored.
+      Chat.socket = socket;
 
       socket.onopen = function () {
         console.log("Native Chat: Connected");
         Chat.socketOpen = true;
+        Chat.lastReceived = Date.now();
+        Chat.askedForAnswer = false;
         socket.send("PASS native\r\n");
         socket.send(
           "NICK justinfan" + Math.floor(Math.random() * 99999) + "\r\n"
@@ -1997,12 +2025,17 @@ Chat = {
       };
 
       socket.onclose = function () {
+        if (socket !== Chat.socket) return;
         console.log("Native Chat: Disconnected");
         Chat.socketOpen = false;
         Chat.expectJoin();
       };
 
+      Chat.watchConnection(socket, openSocket);
+
       socket.onmessage = function (data) {
+        if (socket !== Chat.socket) return;
+        Chat.lastReceived = Date.now();
         data.data.split("\r\n").forEach((line) => {
           if (!line) return;
           var message = window.parseIRC(line);

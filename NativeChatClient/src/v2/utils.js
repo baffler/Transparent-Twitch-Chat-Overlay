@@ -62,6 +62,8 @@ function ClearChatProblem() {
 // Adds a notice to the chat lines, for problems that chat keeps working with.
 function ShowChatNotice(title, details) {
     const $notice = $('<div class="chat_line native-chat-api-notice"></div>');
+    // Lines fade from the oldest one on, so a line without a time would keep all the others there too.
+    $notice.attr("data-time", Date.now());
     $('<div class="native-chat-api-notice-title"></div>').text(title).appendTo($notice);
     $('<div class="native-chat-api-notice-body"></div>').text(details).appendTo($notice);
     Chat.info.lines.push($notice.wrap("<div>").parent().html());

@@ -177,6 +177,7 @@ public partial class MainWindow : Window, BrowserWindow
 
     // The page load in progress or on screen, so a late check can tell if its page is still there.
     private ulong _currentNavigationId = 0;
+    private readonly BrowserFailures _browserFailures = new();
     private bool _nativeChatReady = false;
 
     public MainWindow(
@@ -390,7 +391,8 @@ public partial class MainWindow : Window, BrowserWindow
         webView.CoreWebView2InitializationCompleted += webView_CoreWebView2InitializationCompleted;
         webView.NavigationCompleted += webView_NavigationCompleted;
         webView.WebMessageReceived += webView_WebMessageReceived;
-        webView.CoreWebView2.ProcessFailed += webView_CoreWebView2ProcessFailed;
+        WebView2 browser = webView;
+        browser.CoreWebView2.ProcessFailed += (_, e) => OnBrowserProcessFailed(browser, e);
         webView.CoreWebView2.NavigationStarting += webView_NavigationStarting;
         webView.CoreWebView2.NewWindowRequested += webView_NewWindowRequested;
 
@@ -466,39 +468,49 @@ public partial class MainWindow : Window, BrowserWindow
         }
     }
 
-    private async void webView_CoreWebView2ProcessFailed(object sender, CoreWebView2ProcessFailedEventArgs e)
+    private void OnBrowserProcessFailed(WebView2 browser, CoreWebView2ProcessFailedEventArgs e)
     {
-        Debug.WriteLine($"WebView2 process failed: {e.ProcessFailedKind}, Reason: {e.Reason}");
+        if (browser != webView) return; // Already replaced
 
-        // It's safest to perform UI updates and re-initialization on the UI thread.
-        await Dispatcher.InvokeAsync(async () =>
+        BrowserFix fix = _browserFailures.GetFix(e.ProcessFailedKind, DateTime.UtcNow);
+        _logger.LogWarning("A WebView2 process failed: {Kind}, reason: {Reason}, fix: {Fix}", e.ProcessFailedKind, e.Reason, fix);
+        if (fix == BrowserFix.None) return;
+
+        // Drop any pending check for the page that just crashed.
+        _currentNavigationId = 0;
+
+        string problem = $"'{e.ProcessFailedKind}' Reason: '{e.Reason}'";
+
+        // Done a bit later, because the browser can't be removed while it's still reporting this.
+        Dispatcher.BeginInvoke(() => ReplaceBrowserAsync(browser, fix == BrowserFix.ReplaceAfterAsking ? problem : null));
+    }
+
+    /// <summary>
+    /// Loads the chat again in a new browser. If there's a problem to show, it waits until the user has seen it.
+    /// </summary>
+    private async Task ReplaceBrowserAsync(WebView2 failedBrowser, string problem)
+    {
+        if (problem != null)
+            MessageBox.Show(this, $"The web component keeps crashing. Click OK to load the chat again.\n{problem}", "WebView2 Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
+        // Another failure can have replaced it already
+        if (failedBrowser != webView || App.IsShuttingDown) return;
+
+        this.mainWindowGrid.Children.Remove(webView);
+        webView.Dispose();
+        webView = null;
+
+        try
         {
-            // Drop any pending check for the page that just crashed.
-            _currentNavigationId = 0;
-
-            MessageBox.Show($"The web component crashed and will now be reloaded.\n'{e.ProcessFailedKind}' Reason: '{e.Reason}'", "WebView2 Error", MessageBoxButton.OK, MessageBoxImage.Error);
-
-            // --- Clean up the FAILED instance ---
-            // Remove the control from the visual tree.
-            this.mainWindowGrid.Children.Remove(webView);
-
-            // Dispose of it to release resources.
-            webView.Dispose();
-            webView = null;
-
-            // --- Re-create a NEW instance ---
-            try
-            {
-                // This method should now create a new WebView2, subscribe its events,
-                // and add it to the grid. And re-open the widgets.
-                await SetupWebViewAsync();
-            }
-            catch (Exception ex)
-            {
-                CrashWindow.ShowAndWait(ex);
-                Application.Current.Shutdown();
-            }
-        });
+            // Creates the new one, and opens widgets that aren't open anymore.
+            await SetupWebViewAsync();
+            webView.Focusable = CurrentDisplayMode == WindowDisplayMode.Setup;
+        }
+        catch (Exception ex)
+        {
+            CrashWindow.ShowAndWait(ex);
+            Application.Current.Shutdown();
+        }
     }
 
     private void webView_CoreWebView2InitializationCompleted(object sender, CoreWebView2InitializationCompletedEventArgs e)
