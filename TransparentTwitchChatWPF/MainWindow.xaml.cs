@@ -318,6 +318,8 @@ public partial class MainWindow : Window, BrowserWindow
 
     private void OnHotKeyToggleInteraction(object sender, HotkeyEventArgs e)
     {
+        if (!hasWebView2Runtime) return;
+
         CurrentDisplayMode = CurrentDisplayMode == WindowDisplayMode.Setup
             ? WindowDisplayMode.Overlay
             : WindowDisplayMode.Setup;
@@ -384,7 +386,7 @@ public partial class MainWindow : Window, BrowserWindow
             _logger.LogError(ex, "Failed to ensure NativeChat files are present.");
         }
 
-        await CreateWebViewAsync();
+        if (!await CreateWebViewAsync()) return;
 
         // Subscribe to events.
         webView.CoreWebView2InitializationCompleted += webView_CoreWebView2InitializationCompleted;
@@ -411,10 +413,11 @@ public partial class MainWindow : Window, BrowserWindow
     /// <summary>
     /// Adds the browser to the window and waits until it's ready.
     /// If the app was just closed, the old browser can still be closing too, and until it's gone a new one can't use the same folder.
+    /// An older version that's still open can block it as well. The user has to close that one.
     /// </summary>
-    private async Task CreateWebViewAsync()
+    /// <returns>False if the user chose to exit instead.</returns>
+    private async Task<bool> CreateWebViewAsync()
     {
-        const int errorBusy = unchecked((int)0x800700AA);
         const int maxAttempts = 20;
 
         for (int attempt = 1; ; attempt++)
@@ -436,17 +439,32 @@ public partial class MainWindow : Window, BrowserWindow
             try
             {
                 await webView.EnsureCoreWebView2Async(await WebView2EnvironmentManager.GetEnvironmentAsync());
-                return;
+                return true;
             }
-            catch (COMException ex) when (ex.HResult == errorBusy && attempt < maxAttempts)
+            catch (Exception ex) when (WebView2EnvironmentManager.IsFolderInUse(ex))
             {
-                _logger.LogWarning("The browser's folder is still in use (attempt {Attempt}).", attempt);
+                _logger.LogWarning("The browser's folder is still in use (attempt {Attempt}, error 0x{Error:X8}).", attempt, ex.HResult);
 
                 // Neither the control nor the environment can be used again after this.
                 this.mainWindowGrid.Children.Remove(webView);
                 webView.Dispose();
                 WebView2EnvironmentManager.Reset();
             }
+
+            if (attempt < maxAttempts) continue;
+
+            // Hotkeys and the tray icon still work while the message is open, and there's no browser for them to use.
+            webView = null;
+            hasWebView2Runtime = false;
+
+            if (new BrowserInUseDialog().ShowDialog() != true)
+            {
+                ExitApplication();
+                return false;
+            }
+
+            hasWebView2Runtime = true;
+            attempt = 0;
         }
     }
 

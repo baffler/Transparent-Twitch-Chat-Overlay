@@ -1,0 +1,29 @@
+<Window x:Class="TransparentTwitchChatWPF.View.BrowserInUseDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:ui="http://schemas.modernwpf.com/2019"
+        ui:WindowHelper.UseModernWindowStyle="True"
+        ui:ThemeManager.RequestedTheme="Dark"
+        Title="Transparent Twitch Chat Overlay" Icon="/icons/twitch_chat2.ico"
+        Width="480" SizeToContent="Height" ResizeMode="NoResize"
+        Topmost="True" WindowStartupLocation="CenterScreen"
+        Background="#222222" Foreground="White" UseLayoutRounding="True">
+    <Window.Resources>
+        <ResourceDictionary Source="Settings/SettingsStyles.xaml" />
+    </Window.Resources>
+
+    <StackPanel Margin="24,16,24,20">
+        <TextBlock Text="Another copy of the app is still open" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap" />
+
+        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap"
+                   Text="It's probably an older version, and the chat can't load while that one is running. Close it, then click Try again." />
+
+        <TextBlock Margin="0,12,0,0" TextWrapping="Wrap" Foreground="{StaticResource SettingsNoteText}"
+                   Text="If you can't find it, click Exit and open Task Manager. End everything called TransparentTwitchChatWPF or Transparent Twitch Chat, then start the app again. Restarting your PC works too." />
+
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,20,0,0">
+            <Button Content="Try again" IsDefault="True" MinWidth="110" Style="{StaticResource AccentButtonStyle}" Click="TryAgain_Click" />
+            <Button Content="Exit" IsCancel="True" MinWidth="110" Margin="8,0,0,0" />
+        </StackPanel>
+    </StackPanel>
+</Window>
