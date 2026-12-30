@@ -437,18 +437,21 @@ async function fixZeroWidthEmotes(messageId) {
 
 // #region Message Pruning
 
+// Messages are removed once all of the message is this many pixels past the edge of the window.
+// Closer ones are kept, so that long messages scroll away line by line, and messages come back
+// when the window is made smaller and then bigger again.
+const PRUNE_DISTANCE = 2000;
+
 const intersectionObserver = new IntersectionObserver((entries) => {
   entries.forEach((entry) => {
-    const elementRect = entry.target.getBoundingClientRect();
-
-    if (elementRect.top < 0 || elementRect.top >= window.innerHeight - elementRect.height) {
+    if (!entry.isIntersecting) {
       handleChatLineRemoval(entry.target);
     }
   });
 }, {
   root: null,
-  rootMargin: '0px',
-  threshold: [0, 1]
+  rootMargin: `${PRUNE_DISTANCE}px`,
+  threshold: 0
 });
 
 function startObservingChatContainerForLines() {
@@ -494,6 +497,23 @@ function handleChatLineRemoval(chatLine) {
   //   // If fade is not enabled, remove immediately
   //   chatLine.remove();
   // }
+}
+
+// Messages fade one at a time, from the oldest one on. The ones past the edge of the window
+// would hold up the ones you can see, so those go right away when their time is up.
+function removeExpiredLinesOutOfView() {
+  const lines = Array.from(document.querySelectorAll(".chat_line"));
+  if (Chat.info.invert) lines.reverse();
+
+  for (const line of lines) {
+    const age = (Date.now() - line.dataset.time) / 1000;
+    if (!(age >= Chat.info.fade)) return;
+
+    const rect = line.getBoundingClientRect();
+    if (rect.bottom > 0 && rect.top < window.innerHeight) return;
+
+    handleChatLineRemoval(line);
+  }
 }
 
 function waitForChatContainerForLines(
