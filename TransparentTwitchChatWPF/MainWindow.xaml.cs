@@ -522,6 +522,7 @@ public partial class MainWindow : Window, BrowserWindow
         {
             // Creates the new one, and opens widgets that aren't open anymore.
             await SetupWebViewAsync();
+            if (webView == null) return; // The user chose to exit, because another copy still uses the browser's folder
             webView.Focusable = CurrentDisplayMode == WindowDisplayMode.Setup;
         }
         catch (Exception ex)
