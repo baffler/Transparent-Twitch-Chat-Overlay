@@ -1,3 +1,33 @@
+# v1.2.1
+
+This update fixes chat that stops updating, missing 7TV emotes, repeated Twitch notices and a crash at startup.
+
+**Updating from v1.2.0:** your settings are kept, and there's nothing to set up again.
+
+**Updating from v1.1.7 or older:** read the [v1.2.0 notes](https://github.com/baffler/Transparent-Twitch-Chat-Overlay/releases/tag/v1.2.0) first. They explain how to back up your settings and what changes in your chat.
+
+## Fixed
+
+### NativeChat
+
+- **Chat could stop without saying so.** If the connection to Twitch goes silent, chat now reconnects by itself within about two minutes. Messages sent in between don't show up.
+- **7TV emotes showed as text.** One broken emote stopped the ones after it from loading ([issue 487](https://github.com/baffler/Transparent-Twitch-Chat-Overlay/issues/487)).
+- **Personal 7TV emotes were missing from someone's first messages.** They now appear after about a second. Looking them up also uses much less data, which helps in busy chats.
+- **Long messages disappeared right away.** They now scroll off like any other message. Making the window smaller and then bigger again no longer loses messages either.
+- **Old messages didn't fade out** while the "Twitch features limited" notice was above them. The notice now fades too.
+
+### App
+
+- **"Twitch EventSub connection established successfully" kept repeating in chat.** This happened when your Twitch login had expired. You now get one warning instead. To fix the login, connect Twitch again in Settings > Chat.
+- **Browser crashes closed widgets and stopped the chat.** Both now reload by themselves in the same place. You only see a message if it keeps crashing.
+- **The app crashed at startup if an older version was still open,** with error 0x8007139F ("The group or resource is not in the correct state"). It now asks you to close the other copy, then tries again.
+- **The taskbar menu could stop working,** and starting the app again didn't bring back hidden borders. Both now keep working, also while the settings are open.
+
+## Good to know
+
+- Reconnecting by itself only works in NativeChat, not in the Twitch popout, Custom URL or widgets.
+- If your chat still stops, please [open an issue](https://github.com/baffler/Transparent-Twitch-Chat-Overlay/issues). Include your chat type (Settings > Chat) and whether minimizing the window brings the messages back.
+
 # v1.2.0
 
 This update has a new built-in chat, a new settings window, and fixes for lost settings and WebView2 problems.
